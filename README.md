@@ -66,6 +66,56 @@ poetry install --with dev
 make test
 ```
 
+## Versioning
+
+Art Graph follows [semantic versioning](https://semver.org), with one reading
+made explicit: the **major** version changes only for something radical that
+amounts to a new product. A **minor** release signals a breaking change, before
+and after 1.0, and a **patch** covers everything else. Releases are git tags
+`vX.Y.Z`. Pin the tag you depend on.
+
+### What counts as breaking
+
+The test is whether something you were doing stops working. Not whether
+anything is new, and not how big the change is.
+
+**Not breaking** (a patch):
+
+- a new module, function, class or constant;
+- a new method on an existing class;
+- a new optional parameter, or a new field that is only written when it has
+  something to say;
+- a bug fix, even one that changes behaviour that was never documented, or
+  makes the code do what its documentation already said.
+
+**Breaking** (a minor):
+
+- removing a function, or removing, renaming or reordering its parameters,
+  and the same for what a call returns;
+- a change in what an existing field or value means;
+- a change to the cache tables that the caller must act on: calling something
+  new, holding a lock, or running a migration. A change the library handles
+  itself, such as rebuilding a cache that is safe to discard, is not
+  breaking, but its release says so;
+- dropping support for a Python version.
+
+### How releases are made
+
+- **A release takes the highest level its contents need.** Several additions
+  that break nothing are one patch.
+- **Breaking changes are batched** into one minor release rather than one
+  each, so you are asked to adapt as rarely as possible.
+- **Deprecate before removing where possible.** A deprecation warning breaks
+  nothing, so it ships in a patch; the removal comes in a later minor.
+- **The version is changed when a release is cut, not in each pull request.**
+  It lives only in `pyproject.toml`. Contributors should leave it alone.
+- **A minor release says what to change.** Its release note, in
+  `docs/releases/vX.Y.0.md`, tells you what you must do differently, and the
+  README and docs are updated in the same release. A patch has no release
+  note.
+- **Published tags never move.** A release that was numbered wrongly stays as
+  it shipped, and the next one is judged right.
+
 ## Acknowledgements
 
 This project began with code originally part of the
