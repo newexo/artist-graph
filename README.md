@@ -35,11 +35,21 @@ over time. The cache tracks this with `has_full_cast` and
 
 ## Installation
 
-```bash
-pip install art-graph
+Art Graph is not published on PyPI. Install it from a git tag of this
+repository, with Poetry:
+
+```toml
+[tool.poetry.dependencies]
+art-graph = { git = "https://github.com/newexo/artist-graph.git", tag = "v0.3.0" }
 ```
 
-Or from source:
+Or with pip:
+
+```bash
+pip install "art-graph @ git+https://github.com/newexo/artist-graph.git@v0.3.0"
+```
+
+Or from a clone of the source:
 
 ```bash
 poetry install
