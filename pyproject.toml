@@ -9,14 +9,13 @@ packages = [{include = "art_graph"}]
 include = ["data/*", "README.md", "art_graph/tests/test_data/*"]
 
 [tool.poetry.dependencies]
-python = "^3.11"
+python = "^3.11.5"
 numpy = "^1.26.4"
 pandas = "^2.2.2"
 networkx = "^3.3"
 requests = "^2.31.0"
 tqdm = "^4.66.4"
 pydantic = "^2.7.3"
-psycopg2-binary = "^2.9.9"
 httpx = "^0.28.0"
 sqlalchemy = "^2.0.49"
 
@@ -28,6 +27,7 @@ pytest = "^9.0.3"
 pytest-asyncio = "^1.3.0"
 coverage = "^7.12.0"
 ruff = "^0.15.11"
+psycopg = {extras = ["binary"], version = "^3.3.10"}
 
 [tool.poetry.group.notebook.dependencies]
 jupyter = "^1.1.1"
