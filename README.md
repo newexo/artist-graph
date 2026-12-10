@@ -26,12 +26,37 @@ typical value ranges.
 ### Cache behaviour
 
 Movie casts are essentially immutable once fetched. Actor filmographies grow
-over time. The cache tracks this with `has_full_cast` and
-`has_full_filmography` flags, and both `get_movie_cast` and
+over time. The cache records when each movie's cast and each person's
+filmography was last fetched in full, and both `get_movie_cast` and
 `get_person_movies` accept a `trust_cache` parameter:
 
 - `get_movie_cast(movie_id, trust_cache=True)` -- trusts cache by default
 - `get_person_movies(person_id, trust_cache=False)` -- hits API by default
+
+### Cache expiry
+
+Every cached row records when it was fetched. `CachedTMDbClient` requires a
+`max_age`, and treats anything older as absent, fetching it from TMDb again:
+
+```python
+from datetime import timedelta
+
+client = CachedTMDbClient(config, engine=engine, max_age=timedelta(days=90))
+```
+
+The client never deletes expired data. To delete it, call `purge_expired`
+when your service chooses, for example at startup or on a schedule:
+
+```python
+from art_graph.cinema_data_providers.cache.operations import purge_expired
+
+purge_expired(engine, max_age=timedelta(days=90))  # rows deleted, per table
+```
+
+It is safe to run while other processes are writing to the cache. The library
+sets no limit of its own: the right `max_age` depends on the data source's
+terms. TMDb's API terms, for example, forbid caching its data for longer than
+six months.
 
 ## Installation
 

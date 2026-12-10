@@ -11,7 +11,7 @@ scratch database.
 import os
 import threading
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import date, datetime, timezone
 
 import pytest
 from sqlalchemy import create_engine, event, func, select
@@ -151,7 +151,7 @@ class TestConcurrentWriters:
                 PERSON.name,
                 profile_path=None,
                 popularity=PERSON.popularity,
-                has_full_filmography=True,
+                filmography_fetched_at=datetime.now(timezone.utc).replace(tzinfo=None),
             )
             for m in movies:
                 upsert_movie(
@@ -233,7 +233,7 @@ class TestCreditUniqueness:
 
 
 class TestUpsertSemantics:
-    def test_storing_a_cast_does_not_reset_has_full_filmography(self, engine):
+    def test_storing_a_cast_does_not_reset_the_filmography_timestamp(self, engine):
         with Session(bind=engine) as session:
             store_person_movies(session, PERSON, filmography(2))
             store_movie_cast(
@@ -243,15 +243,15 @@ class TestUpsertSemantics:
             )
             person = session.get(PersonRecord, PERSON.id)
             session.refresh(person)
-            assert person.has_full_filmography is True
+            assert person.filmography_fetched_at is not None
 
-    def test_storing_a_filmography_does_not_reset_has_full_cast(self, engine):
+    def test_storing_a_filmography_does_not_reset_the_cast_timestamp(self, engine):
         with Session(bind=engine) as session:
             store_movie_cast(session, Movie(id=1000, title="Movie 0"), cast(2))
             store_person_movies(session, PERSON, filmography(2))
             movie = session.get(MovieRecord, 1000)
             session.refresh(movie)
-            assert movie.has_full_cast is True
+            assert movie.cast_fetched_at is not None
 
     def test_a_restore_updates_existing_rows(self, engine):
         with Session(bind=engine) as session:

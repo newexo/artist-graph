@@ -35,7 +35,8 @@ class TestTableCreation:
             "name",
             "profile_path",
             "popularity",
-            "has_full_filmography",
+            "fetched_at",
+            "filmography_fetched_at",
         }
 
     def test_movie_columns(self):
@@ -48,14 +49,22 @@ class TestTableCreation:
             "release_date",
             "poster_path",
             "popularity",
-            "has_full_cast",
+            "fetched_at",
+            "cast_fetched_at",
         }
 
     def test_credit_columns(self):
         engine = in_memory_engine()
         inspector = sqlalchemy.inspect(engine)
         columns = {c["name"] for c in inspector.get_columns("credit")}
-        assert columns == {"id", "person_id", "movie_id", "character", "credit_order"}
+        assert columns == {
+            "id",
+            "person_id",
+            "movie_id",
+            "character",
+            "credit_order",
+            "fetched_at",
+        }
 
 
 class TestRoundTrip:

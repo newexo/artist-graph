@@ -22,22 +22,40 @@ def _credit_has_unique_pair(engine: Engine) -> bool:
     return any(set(u["column_names"]) == _CREDIT_KEY for u in unique)
 
 
-def ensure_schema(engine: Engine) -> None:
-    """Create the cache tables, recreating them if they predate the credit
-    uniqueness constraint.
+def _columns_differ(engine: Engine) -> bool:
+    inspector = inspect(engine)
+    for name, table in Base.metadata.tables.items():
+        if not inspector.has_table(name):
+            continue
+        existing = {c["name"] for c in inspector.get_columns(name)}
+        if existing != set(table.columns.keys()):
+            return True
+    return False
 
-    create_all never alters an existing table, so a credit table made by an
-    older version keeps allowing duplicate (person, movie) rows, and adding the
-    constraint would fail on the duplicates already stored. Drop and recreate.
+
+def _is_stale(engine: Engine) -> bool:
+    if not inspect(engine).has_table("credit"):
+        return False
+    return not _credit_has_unique_pair(engine) or _columns_differ(engine)
+
+
+def ensure_schema(engine: Engine) -> None:
+    """Create the cache tables, recreating them if an older version wrote them.
+
+    create_all never alters an existing table. A credit table made before the
+    uniqueness constraint keeps allowing duplicate (person, movie) rows, and
+    adding the constraint would fail on the duplicates already stored; a table
+    without the fetch timestamps cannot be expired. Either way, drop and
+    recreate.
 
     On Postgres the caller should serialise this across instances (for example
     with an advisory lock); the drop and create are not safe to race.
     """
-    if inspect(engine).has_table("credit") and not _credit_has_unique_pair(engine):
+    if _is_stale(engine):
         logger.warning(
-            "TMDb cache credit table has no unique (person_id, movie_id) "
-            "constraint (written by an older version); dropping and recreating "
-            "the cache tables. Cached data is refetched from TMDb on demand."
+            "TMDb cache tables were written by an older version of art-graph; "
+            "dropping and recreating them. Cached data is refetched from TMDb "
+            "on demand."
         )
         Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)

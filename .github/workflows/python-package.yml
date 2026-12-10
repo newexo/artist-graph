@@ -88,4 +88,4 @@ jobs:
         poetry install --with dev
 
     - name: Run tests against Postgres
-      run: poetry run pytest art_graph/tests/test_cache_concurrency.py art_graph/tests/test_cache_schema.py art_graph/tests/test_cache_operations.py -v
+      run: poetry run pytest art_graph/tests/test_cache_concurrency.py art_graph/tests/test_cache_expiry.py art_graph/tests/test_cache_schema.py art_graph/tests/test_cache_operations.py -v
