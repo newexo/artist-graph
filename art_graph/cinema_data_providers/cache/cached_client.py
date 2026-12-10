@@ -9,9 +9,14 @@ with ``asyncio.to_thread`` rather than blocking the caller's event loop. Worker
 threads need their own connections: an in-memory SQLite engine must use
 ``StaticPool`` (and ``check_same_thread=False``), or each thread sees its own
 empty database.
+
+Cached data older than ``max_age`` is treated as absent and fetched again. The
+client never deletes it: call ``operations.purge_expired`` for that, when the
+service that owns the database chooses.
 """
 
 import asyncio
+from datetime import timedelta
 from typing import List, Optional
 
 from sqlalchemy import Engine
@@ -20,7 +25,7 @@ from sqlalchemy.orm import Session
 from ..tmdb.client import TMDbClient
 from ..tmdb.config import TMDbConfig
 from ..tmdb_models import CastMember, Movie, MovieCreditRole, Person
-from .orm_models import PersonRecord, MovieRecord
+from .orm_models import PersonRecord, MovieRecord, utcnow
 from .operations import (
     get_cached_movie_cast,
     get_cached_person_movies,
@@ -31,10 +36,16 @@ from .schema import ensure_schema
 
 
 class CachedTMDbClient(TMDbClient):
-    def __init__(self, config: TMDbConfig, engine: Engine):
+    def __init__(self, config: TMDbConfig, engine: Engine, *, max_age: timedelta):
+        if max_age <= timedelta(0):
+            raise ValueError(f"max_age must be positive, not {max_age}")
         super().__init__(config)
         self.engine = engine
+        self.max_age = max_age
         ensure_schema(engine)
+
+    def _fresh_since(self):
+        return utcnow() - self.max_age
 
     # -- synchronous database work, run in a worker thread ------------------
 
@@ -42,10 +53,15 @@ class CachedTMDbClient(TMDbClient):
         self, person_id: int, limit: int
     ) -> Optional[List[MovieCreditRole]]:
         with Session(bind=self.engine) as session:
+            since = self._fresh_since()
             person = session.get(PersonRecord, person_id)
-            if person is None or not person.has_full_filmography:
+            if (
+                person is None
+                or person.filmography_fetched_at is None
+                or person.filmography_fetched_at < since
+            ):
                 return None
-            cached = get_cached_person_movies(session, person_id)
+            cached = get_cached_person_movies(session, person_id, since=since)
             if not cached:
                 return None
             results = [
@@ -71,10 +87,15 @@ class CachedTMDbClient(TMDbClient):
 
     def _read_movie_cast(self, movie_id: int) -> Optional[List[CastMember]]:
         with Session(bind=self.engine) as session:
+            since = self._fresh_since()
             movie = session.get(MovieRecord, movie_id)
-            if movie is None or not movie.has_full_cast:
+            if (
+                movie is None
+                or movie.cast_fetched_at is None
+                or movie.cast_fetched_at < since
+            ):
                 return None
-            cached = get_cached_movie_cast(session, movie_id)
+            cached = get_cached_movie_cast(session, movie_id, since=since)
             if not cached:
                 return None
             return [

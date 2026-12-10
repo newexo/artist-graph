@@ -5,19 +5,24 @@ updated with the latest data. They are single ``INSERT ... ON CONFLICT DO
 UPDATE`` statements, never a read followed by an insert, so two writers caching
 the same rows at once converge instead of one failing with a unique violation
 or both inserting the same credit. Only the columns a caller supplies are
-updated, so storing a cast does not reset ``has_full_filmography`` and storing a
-filmography does not reset ``has_full_cast``.
+updated, so storing a cast does not reset ``filmography_fetched_at`` and
+storing a filmography does not reset ``cast_fetched_at``.
+
+Every write stamps the rows it touches with ``fetched_at``. Readers can pass
+``since`` to ignore rows fetched before it, and ``purge_expired`` deletes them.
+Nothing here expires data on its own: when to purge is the caller's decision.
 
 Postgres and SQLite are supported.
 """
 
+from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Sequence
 
-from sqlalchemy import select
+from sqlalchemy import Engine, delete, exists, or_, select
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import Session, joinedload
 
-from .orm_models import PersonRecord, MovieRecord, CreditRecord
+from .orm_models import PersonRecord, MovieRecord, CreditRecord, utcnow
 from ..tmdb_models import (
     CastMember,
     MovieCreditRole,
@@ -44,9 +49,14 @@ def _insert_for(session: Session):
 
 
 def _bulk_upsert(
-    session: Session, model, rows: Sequence[Dict[str, Any]], key: Sequence[str]
+    session: Session,
+    model,
+    rows: Sequence[Dict[str, Any]],
+    key: Sequence[str],
+    now: Optional[datetime] = None,
 ) -> None:
-    """Upsert rows (all with the same columns) on the ``key`` columns.
+    """Upsert rows (all with the same columns) on the ``key`` columns, stamping
+    each with ``fetched_at`` (``now``, or the current time).
 
     Repeated keys within ``rows`` collapse to the last one, as TMDb sometimes
     lists a person twice in a cast and Postgres rejects a statement that would
@@ -55,6 +65,8 @@ def _bulk_upsert(
     """
     if not rows:
         return
+    fetched_at = now or utcnow()
+    rows = [{**row, "fetched_at": fetched_at} for row in rows]
     latest = {tuple(row[col] for col in key): row for row in rows}
     ordered = [latest[k] for k in sorted(latest)]
     table = model.__table__
@@ -130,6 +142,7 @@ def store_person_movies(
     session: Session, person: Person, movies: List[MovieCreditRole]
 ):
     """Cache a person and their filmography (from get_person_movies)."""
+    now = utcnow()
     _bulk_upsert(
         session,
         PersonRecord,
@@ -139,10 +152,11 @@ def store_person_movies(
                 "name": person.name,
                 "profile_path": person.profile_path,
                 "popularity": person.popularity,
-                "has_full_filmography": True,
+                "filmography_fetched_at": now,
             }
         ],
         key=["tmdb_id"],
+        now=now,
     )
     _bulk_upsert(
         session,
@@ -158,6 +172,7 @@ def store_person_movies(
             for m in movies
         ],
         key=["tmdb_id"],
+        now=now,
     )
     _bulk_upsert(
         session,
@@ -172,12 +187,14 @@ def store_person_movies(
             for m in movies
         ],
         key=["person_id", "movie_id"],
+        now=now,
     )
     session.commit()
 
 
 def store_movie_cast(session: Session, movie: Movie, cast: List[CastMember]):
     """Cache a movie and its cast (from get_movie_cast)."""
+    now = utcnow()
     _bulk_upsert(
         session,
         PersonRecord,
@@ -191,6 +208,7 @@ def store_movie_cast(session: Session, movie: Movie, cast: List[CastMember]):
             for c in cast
         ],
         key=["tmdb_id"],
+        now=now,
     )
     _bulk_upsert(
         session,
@@ -202,10 +220,11 @@ def store_movie_cast(session: Session, movie: Movie, cast: List[CastMember]):
                 "release_date": movie.release_date,
                 "poster_path": movie.poster_path,
                 "popularity": movie.popularity,
-                "has_full_cast": True,
+                "cast_fetched_at": now,
             }
         ],
         key=["tmdb_id"],
+        now=now,
     )
     _bulk_upsert(
         session,
@@ -220,6 +239,7 @@ def store_movie_cast(session: Session, movie: Movie, cast: List[CastMember]):
             for c in cast
         ],
         key=["person_id", "movie_id"],
+        now=now,
     )
     session.commit()
 
@@ -230,11 +250,12 @@ def store_movie_cast(session: Session, movie: Movie, cast: List[CastMember]):
 
 
 def get_cached_person_movies(
-    session: Session, person_id: int
+    session: Session, person_id: int, since: Optional[datetime] = None
 ) -> Optional[List[CreditRecord]]:
     """Return cached credits for a person, or None if the person isn't cached.
 
-    Each credit's ``movie`` is loaded in the same query.
+    With ``since``, credits fetched before it are left out. Each credit's
+    ``movie`` is loaded in the same query.
     """
     if session.get(PersonRecord, person_id) is None:
         return None
@@ -243,15 +264,18 @@ def get_cached_person_movies(
         .where(CreditRecord.person_id == person_id)
         .options(joinedload(CreditRecord.movie))
     )
+    if since is not None:
+        stmt = stmt.where(CreditRecord.fetched_at >= since)
     return list(session.scalars(stmt))
 
 
 def get_cached_movie_cast(
-    session: Session, movie_id: int
+    session: Session, movie_id: int, since: Optional[datetime] = None
 ) -> Optional[List[CreditRecord]]:
     """Return cached credits for a movie, or None if the movie isn't cached.
 
-    Each credit's ``person`` is loaded in the same query.
+    With ``since``, credits fetched before it are left out. Each credit's
+    ``person`` is loaded in the same query.
     """
     if session.get(MovieRecord, movie_id) is None:
         return None
@@ -260,4 +284,77 @@ def get_cached_movie_cast(
         .where(CreditRecord.movie_id == movie_id)
         .options(joinedload(CreditRecord.person))
     )
+    if since is not None:
+        stmt = stmt.where(CreditRecord.fetched_at >= since)
     return list(session.scalars(stmt))
+
+
+# ---------------------------------------------------------------------------
+# Expiry
+# ---------------------------------------------------------------------------
+
+
+def _locked_ids(column, *conditions):
+    """The ids matching ``conditions``, locked in id order, skipping rows a
+    writer holds.
+
+    A row a writer holds is being refreshed, so it is not expired. Skipping it
+    matters most for a movie or person: the writer is about to insert credits
+    for it that the purge's "no credit refers to it" check cannot yet see, and
+    deleting it would fail with a foreign-key violation. Skipping also means a
+    purge never waits on a writer, and taking locks in id order keeps a purge's
+    own locks in a fixed order. SQLite ignores the locking clause."""
+    return (
+        select(column)
+        .where(*conditions)
+        .order_by(column)
+        .with_for_update(skip_locked=True)
+    )
+
+
+def purge_expired(engine: Engine, max_age: timedelta) -> Dict[str, int]:
+    """Delete cached rows fetched more than ``max_age`` ago.
+
+    Returns the number of rows deleted from each table. art-graph never calls
+    this itself: the service that owns the database decides when to run it.
+    Credits go first, including a fresh credit whose person or movie has
+    expired (it would otherwise keep that row alive), then movies and people
+    that no credit still refers to. Each table is purged in its own short
+    transaction. It is safe to run while writers are storing.
+    """
+    if max_age <= timedelta(0):
+        raise ValueError(f"max_age must be positive, not {max_age}")
+    cutoff = utcnow() - max_age
+    deleted = {}
+
+    expired_person = select(PersonRecord.tmdb_id).where(
+        PersonRecord.fetched_at < cutoff
+    )
+    expired_movie = select(MovieRecord.tmdb_id).where(MovieRecord.fetched_at < cutoff)
+    with engine.begin() as conn:
+        ids = _locked_ids(
+            CreditRecord.id,
+            or_(
+                CreditRecord.fetched_at < cutoff,
+                CreditRecord.person_id.in_(expired_person),
+                CreditRecord.movie_id.in_(expired_movie),
+            ),
+        )
+        deleted["credit"] = conn.execute(
+            delete(CreditRecord).where(CreditRecord.id.in_(ids))
+        ).rowcount
+
+    for name, model, fk in (
+        ("movie", MovieRecord, CreditRecord.movie_id),
+        ("person", PersonRecord, CreditRecord.person_id),
+    ):
+        with engine.begin() as conn:
+            ids = _locked_ids(
+                model.tmdb_id,
+                model.fetched_at < cutoff,
+                ~exists().where(fk == model.tmdb_id),
+            )
+            deleted[name] = conn.execute(
+                delete(model).where(model.tmdb_id.in_(ids))
+            ).rowcount
+    return deleted
