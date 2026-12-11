@@ -15,8 +15,9 @@ from .tmdb_models import Movie
 class MovieFilter:
     """Criteria for filtering movies returned by TMDb.
 
-    All thresholds use >= comparison. An empty allowed_languages set
-    disables language filtering (accepts all languages).
+    All thresholds use >= comparison. An empty ``allowed_languages`` set
+    disables language filtering (accepts all languages). Genres 99
+    (Documentary) and 10770 (TV Movie) are excluded by default.
     """
 
     allowed_languages: Set[str] = field(default_factory=lambda: {"en"})
@@ -26,6 +27,7 @@ class MovieFilter:
     excluded_genre_ids: Set[int] = field(default_factory=lambda: {99, 10770})
 
     def accepts(self, movie: Movie) -> bool:
+        """Whether ``movie`` meets every criterion."""
         if (
             self.allowed_languages
             and movie.original_language not in self.allowed_languages
