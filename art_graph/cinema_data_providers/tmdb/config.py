@@ -13,7 +13,15 @@ DEFAULT_TMDB_BACKDROP_BASE = "https://image.tmdb.org/t/p/w1280"
 
 
 class TMDbConfig:
-    """TMDb configuration with explicit credential injection."""
+    """TMDb configuration with explicit credential injection.
+
+    Args:
+        api_key: The TMDb API key.
+        base_url: The API's base URL. Defaults to ``DEFAULT_TMDB_BASE_URL``.
+        image_base: The base URL for posters and profile pictures.
+        backdrop_base: The base URL for backdrops.
+        timeout: Seconds to wait for each request. Defaults to 10.
+    """
 
     def __init__(
         self,
@@ -36,7 +44,11 @@ def create_tmdb_config(
     backdrop_base: Optional[str] = None,
     timeout: Optional[float] = None,
 ) -> TMDbConfig:
-    """Create a TMDbConfig reading credentials from the environment."""
+    """Create a TMDbConfig reading credentials from the environment.
+
+    The API key comes from ``TMDB_API_KEY``, or is empty if it is not set. The
+    other arguments are passed on to ``TMDbConfig``.
+    """
     return TMDbConfig(
         api_key=os.getenv("TMDB_API_KEY", ""),
         base_url=base_url,

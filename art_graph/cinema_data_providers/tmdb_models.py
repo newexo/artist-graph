@@ -1,3 +1,5 @@
+"""Pydantic models of TMDb API responses."""
+
 from datetime import date
 from typing import List, Optional
 
@@ -7,6 +9,8 @@ from .tmdb.config import DEFAULT_TMDB_IMAGE_BASE, DEFAULT_TMDB_BACKDROP_BASE
 
 
 class BelongsToCollection(BaseModel):
+    """The collection, such as a film series, that a movie belongs to."""
+
     id: int
     name: str
     poster_path: Optional[str]
@@ -14,11 +18,15 @@ class BelongsToCollection(BaseModel):
 
 
 class Genre(BaseModel):
+    """A TMDb genre."""
+
     id: int
     name: str
 
 
 class ProductionCompany(BaseModel):
+    """A company that produced a movie."""
+
     id: int
     logo_path: Optional[str]
     name: str
@@ -26,17 +34,27 @@ class ProductionCompany(BaseModel):
 
 
 class ProductionCountry(BaseModel):
+    """A country in which a movie was produced."""
+
     iso_3166_1: str
     name: str
 
 
 class SpokenLanguage(BaseModel):
+    """A language spoken in a movie."""
+
     english_name: str
     iso_639_1: str
     name: str
 
 
 class Movie(BaseModel):
+    """A movie, as TMDb returns it in search results or in full from /movie/{id}.
+
+    Fields only the full record has are optional. An empty ``release_date``
+    becomes None, and a missing ``title`` falls back to ``name``.
+    """
+
     adult: bool = False
     backdrop_path: Optional[str] = None
     genre_ids: Optional[List[int]] = Field(default_factory=list)
@@ -72,6 +90,7 @@ class Movie(BaseModel):
 
     @field_validator("release_date", mode="before")
     def check_release_date(cls, v):
+        """Treat TMDb's empty release date as unknown."""
         if v == "":
             return None
         return v
@@ -86,16 +105,19 @@ class Movie(BaseModel):
 
     @property
     def year(self) -> Optional[str]:
+        """The release year, or None if the release date is unknown."""
         return str(self.release_date.year) if self.release_date else None
 
     @property
     def poster_url(self) -> Optional[str]:
+        """The poster's URL at the default image size, or None."""
         return (
             f"{DEFAULT_TMDB_IMAGE_BASE}{self.poster_path}" if self.poster_path else None
         )
 
     @property
     def backdrop_url(self) -> Optional[str]:
+        """The backdrop's URL at the default backdrop size, or None."""
         return (
             f"{DEFAULT_TMDB_BACKDROP_BASE}{self.backdrop_path}"
             if self.backdrop_path
@@ -104,6 +126,8 @@ class Movie(BaseModel):
 
 
 class Person(BaseModel):
+    """A person, as TMDb returns them in search results or from /person/{id}."""
+
     adult: bool = False
     gender: int = 0
     id: int
@@ -122,6 +146,7 @@ class Person(BaseModel):
 
     @property
     def profile_url(self) -> Optional[str]:
+        """The profile picture's URL at the default image size, or None."""
         return (
             f"{DEFAULT_TMDB_IMAGE_BASE}{self.profile_path}"
             if self.profile_path
@@ -130,6 +155,8 @@ class Person(BaseModel):
 
 
 class MovieSearchResults(BaseModel):
+    """Response shape for /search/movie."""
+
     page: int
     results: List[Movie]
     total_pages: int
@@ -137,6 +164,8 @@ class MovieSearchResults(BaseModel):
 
 
 class PersonSearchResults(BaseModel):
+    """Response shape for /search/person."""
+
     page: int
     results: List[Person]
     total_pages: int

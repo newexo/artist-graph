@@ -1,4 +1,12 @@
+"""Node types for a professional graph."""
+
+
 class ProfessionalNode:
+    """A node in a professional graph: a person or a work, identified by id.
+
+    A person and a work with the same id are different nodes.
+    """
+
     id: int | str
     is_person: bool
 
@@ -14,6 +22,7 @@ class ProfessionalNode:
 
     @property
     def description_str(self):
+        """``"person"`` or ``"work"``."""
         return "person" if self.is_person else "work"
 
     def __str__(self):
@@ -24,6 +33,8 @@ class ProfessionalNode:
 
 
 class PersonNode(ProfessionalNode):
+    """A person in a professional graph."""
+
     def __init__(self, id):
         ProfessionalNode.__init__(self, id, True)
 
@@ -32,6 +43,8 @@ class PersonNode(ProfessionalNode):
 
 
 class WorkNode(ProfessionalNode):
+    """A work, such as a movie, in a professional graph."""
+
     def __init__(self, id):
         ProfessionalNode.__init__(self, id, False)
 

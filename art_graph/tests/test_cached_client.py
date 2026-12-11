@@ -4,7 +4,7 @@ Uses an in-memory SQLite DB and patches the parent TMDbClient API methods
 so no real HTTP calls are made.
 """
 
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -12,7 +12,11 @@ import sqlalchemy
 from sqlalchemy.pool import StaticPool
 
 from art_graph.cinema_data_providers.cache.cached_client import CachedTMDbClient
-from art_graph.cinema_data_providers.cache.orm_models import Base
+from art_graph.cinema_data_providers.cache.orm_models import (
+    Base,
+    MovieRecord,
+    PersonRecord,
+)
 from art_graph.cinema_data_providers.tmdb.config import TMDbConfig
 from art_graph.cinema_data_providers.tmdb_models import (
     CastMember,
@@ -40,9 +44,12 @@ def config():
     return TMDbConfig(api_key="test-key")
 
 
+MAX_AGE = timedelta(days=90)
+
+
 @pytest.fixture
 def client(config, engine):
-    return CachedTMDbClient(config, engine=engine)
+    return CachedTMDbClient(config, engine=engine, max_age=MAX_AGE)
 
 
 PERSON = Person(id=6193, name="Leonardo DiCaprio", popularity=80.0)
@@ -220,7 +227,7 @@ class TestGetPersonMovies:
             await client.get_movie_cast(27205)
 
         # Asking for person movies with trust_cache=True should still miss,
-        # because has_full_filmography is False
+        # because the filmography was never fetched
         with (
             patch.object(
                 client.__class__.__bases__[0],
@@ -349,7 +356,7 @@ class TestGetMovieCast:
         ):
             await client.get_person_movies(6193)
 
-        # Asking for movie cast should miss — has_full_cast is False
+        # Asking for movie cast should miss — the cast was never fetched
         with (
             patch.object(
                 client.__class__.__bases__[0],
@@ -421,3 +428,112 @@ class TestDatabaseWorkIsOffTheEventLoop:
             "get_cached_movie_cast",
         }
         assert all(thread != loop_thread for thread in seen.values()), seen
+
+
+def _age(engine, model, column, tmdb_id):
+    old = datetime.now(timezone.utc).replace(tzinfo=None) - MAX_AGE - timedelta(days=1)
+    with engine.begin() as conn:
+        conn.execute(
+            sqlalchemy.update(model)
+            .where(model.tmdb_id == tmdb_id)
+            .values({column: old})
+        )
+
+
+def _patched_person_movies(client, mock_api=None):
+    return (
+        patch.object(
+            client.__class__.__bases__[0],
+            "get_person_movies",
+            new_callable=AsyncMock,
+            return_value=MOVIES,
+        )
+        if mock_api is None
+        else mock_api,
+        patch.object(
+            client, "get_person_details", new_callable=AsyncMock, return_value=PERSON
+        ),
+    )
+
+
+class TestMaxAge:
+    def test_max_age_is_required(self, config, engine):
+        with pytest.raises(TypeError):
+            CachedTMDbClient(config, engine=engine)
+
+    @pytest.mark.parametrize("bad", [timedelta(0), timedelta(days=-1)])
+    def test_max_age_must_be_positive(self, config, engine, bad):
+        with pytest.raises(ValueError):
+            CachedTMDbClient(config, engine=engine, max_age=bad)
+
+    def test_a_long_max_age_is_allowed(self, config, engine):
+        CachedTMDbClient(config, engine=engine, max_age=timedelta(days=3650))
+
+    @pytest.mark.asyncio
+    async def test_an_expired_filmography_is_a_miss(self, client, engine):
+        api, details = _patched_person_movies(client)
+        with api, details:
+            await client.get_person_movies(6193)
+        _age(engine, PersonRecord, "filmography_fetched_at", 6193)
+
+        api, details = _patched_person_movies(client)
+        with api as mock_api, details:
+            await client.get_person_movies(6193, trust_cache=True)
+            mock_api.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_a_refreshed_person_row_does_not_refresh_the_filmography(
+        self, client, engine
+    ):
+        """Fetching a cast rewrites the person row, not their filmography."""
+        api, details = _patched_person_movies(client)
+        with api, details:
+            await client.get_person_movies(6193)
+        _age(engine, PersonRecord, "filmography_fetched_at", 6193)
+        with (
+            patch.object(
+                client.__class__.__bases__[0],
+                "get_movie_cast",
+                new_callable=AsyncMock,
+                return_value=CAST,
+            ),
+            patch.object(
+                client, "search_movie_by_id", new_callable=AsyncMock, return_value=MOVIE
+            ),
+        ):
+            await client.get_movie_cast(27205)
+
+        api, details = _patched_person_movies(client)
+        with api as mock_api, details:
+            await client.get_person_movies(6193, trust_cache=True)
+            mock_api.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_an_expired_cast_is_a_miss(self, client, engine):
+        with (
+            patch.object(
+                client.__class__.__bases__[0],
+                "get_movie_cast",
+                new_callable=AsyncMock,
+                return_value=CAST,
+            ),
+            patch.object(
+                client, "search_movie_by_id", new_callable=AsyncMock, return_value=MOVIE
+            ),
+        ):
+            await client.get_movie_cast(27205)
+        _age(engine, MovieRecord, "cast_fetched_at", 27205)
+
+        with (
+            patch.object(
+                client.__class__.__bases__[0],
+                "get_movie_cast",
+                new_callable=AsyncMock,
+                return_value=CAST,
+            ) as mock_api,
+            patch.object(
+                client, "search_movie_by_id", new_callable=AsyncMock, return_value=MOVIE
+            ),
+        ):
+            await client.get_movie_cast(27205)
+            mock_api.assert_called_once()
