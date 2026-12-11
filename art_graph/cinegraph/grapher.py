@@ -1,3 +1,5 @@
+"""Build professional graphs: works linked to the people who made them."""
+
 import networkx as nx
 
 from .node_types import PersonNode, WorkNode
@@ -6,20 +8,23 @@ verbose = False
 
 
 def blurt(s):
+    """Print ``s`` if the module's ``verbose`` flag is set."""
     if verbose:
         print(s)
 
 
 def add_arc(g: nx.Graph, work, person, job=None):
-    """
-    Add an edge between a work and a person in a professional graph. Add movie and
-    person as nodes if not already in graph. A person can be added multiple times to the
-    same work with different jobs by calling this function multiple
-    times.
-    :param g: graph
-    :param work: id for professional work such as a movie, document or music album
-    :param person: id for a person participating in producing a work
-    :param job: the job performed by person in work
+    """Connect a work and a person in a professional graph.
+
+    Adds the work and the person as nodes if they are not already in the graph.
+    Calling it again for the same pair with another job adds that job to the
+    edge's set of jobs.
+
+    Args:
+        g: The graph to add to.
+        work: Id of a work, such as a movie, document or music album.
+        person: Id of a person who took part in making the work.
+        job: The job the person did on the work, or None to record no job.
     """
     blurt("{} to {}".format(work, person))
     work = WorkNode(work)
@@ -35,6 +40,7 @@ def add_arc(g: nx.Graph, work, person, job=None):
 
 
 def try_get(id, getter):
+    """Look up an id with ``getter``, or return None if it raises ValueError."""
     try:
         return getter(id)
     except ValueError as e:
@@ -42,6 +48,7 @@ def try_get(id, getter):
 
 
 def try_get_objects(ids: str, getter):
+    """Look up each id in a comma-separated string, skipping ids not found."""
     rv = []
     for id in ids.split(","):
         obj = try_get(id, getter)
@@ -51,13 +58,16 @@ def try_get_objects(ids: str, getter):
 
 
 def interpret_objects(objs, getter):
-    """
-    If objs is a list of objects, return those objects without alteration. If objs is a
-    comma separated string, spit the string and attempt to get the objects corresponding
-    to string parts interpreted as ids using getter.
-    :param objs: A list of objects or a comma separated string of ids.
-    :param getter: A function for looking up objects by ids.
-    :return: A list of objects
+    """Return objects given either as objects or as a comma-separated string of ids.
+
+    Args:
+        objs: A list of objects, returned unchanged, or a comma-separated string
+            of ids.
+        getter: Looks up an object by id. An id it raises ValueError for is
+            skipped.
+
+    Returns:
+        A list of objects.
     """
     blurt("interpreting {}".format(objs))
     if type(objs) is str:
@@ -66,16 +76,18 @@ def interpret_objects(objs, getter):
 
 
 class GraphMaker:
-    """
-    Utility class for appending connections to a professional graph.
+    """Builds a professional graph by traversing a database of works and people.
+
+    Subclasses implement ``people_from_work`` and ``works_from_person`` for a
+    particular database.
     """
 
     def __init__(self, ia, g: nx.Graph = None):
-        """
-        Initializer
-        :param ia: database of professional works. Could be imdbpy imdb object for
-        example.
-        :param g: A graph. If none, initializer will create a graph.
+        """Start a graph, or add to an existing one.
+
+        Args:
+            ia: The database of works and people, such as an IMDbPY object.
+            g: The graph to add to. If None, a new graph is created.
         """
         self.depth_record = dict()
         self.ia = ia
@@ -84,29 +96,33 @@ class GraphMaker:
         self.g = g
 
     def people_from_work(self, work):
-        """
-        Look up people contributing to a work.
-        :param work: id of a work, movie, document or album from a professional database
-        :return: List of people objects.
+        """Look up the people who contributed to a work.
+
+        Args:
+            work: Id of a work in the database.
+
+        Returns:
+            A list of (person, job) pairs.
         """
         raise NotImplementedError()
 
     def works_from_person(self, person):
-        """
-        Look up works to which person has contributed as a collaborator of some sort.
-        :param person: is of person in a database
-        :return: List of work objects.
+        """Look up the works a person contributed to.
+
+        Args:
+            person: Id of a person in the database.
+
+        Returns:
+            A list of works.
         """
         raise NotImplementedError()
 
     def traverse_from_person(self, person, depth):
-        """
-        Add nodes and edges to a professional graph up to depth works started with
-        person and all works to which that
-        person has contributed.
-        :param person: id of person in database
-        :param depth: depth for which to travers professional graph. Stop if less than
-        zero
+        """Add a person's works to the graph, and traverse from each of them.
+
+        Args:
+            person: Id of a person in the database.
+            depth: How many more works deep to go. Stops at zero or below.
         """
         if depth <= 0:
             blurt("done")
@@ -118,12 +134,14 @@ class GraphMaker:
             self.traverse_from_work(work, depth)
 
     def traverse_from_work(self, work, depth):
-        """
-        Add nodes and edges to a professional graph up to depth works started with a
-        work and all collaborators on that work.
-        :param work: id of work in database
-        :param depth: depth for which to travers professional graph. Stop if less than
-        zero
+        """Add a work's collaborators to the graph, and traverse from each of them.
+
+        A work already traversed at this depth or deeper is not traversed again.
+
+        Args:
+            work: Id of a work in the database.
+            depth: How many more works deep to go, counting this one. Stops at
+                zero or below.
         """
         if depth <= 0:
             blurt("done")
@@ -149,12 +167,12 @@ class GraphMaker:
             self.traverse_from_person(person, depth - 1)
 
     def traverse(self, depth, works=None, people=None):
-        """
-        Populate graph starting at possibly multiple works.
-        :param depth: depth to which to populate graph from starting works and
-            collaborators
-        :param works: None or a list of ids for works
-        :param people: None or a list of ids for people
+        """Populate the graph, starting from any number of works and people.
+
+        Args:
+            depth: How many works deep to go from each starting point.
+            works: Ids of works to start from, or None.
+            people: Ids of people to start from, or None.
         """
         if works is not None:
             for work in works:
