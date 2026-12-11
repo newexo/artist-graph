@@ -65,13 +65,13 @@ repository, with Poetry:
 
 ```toml
 [tool.poetry.dependencies]
-art-graph = { git = "https://github.com/newexo/artist-graph.git", tag = "v0.3.0" }
+art-graph = { git = "https://github.com/newexo/artist-graph.git", tag = "v0.4.0" }
 ```
 
 Or with pip:
 
 ```bash
-pip install "art-graph @ git+https://github.com/newexo/artist-graph.git@v0.3.0"
+pip install "art-graph @ git+https://github.com/newexo/artist-graph.git@v0.4.0"
 ```
 
 Or from a clone of the source:
@@ -132,7 +132,8 @@ anything is new, and not how big the change is.
   new, holding a lock, or running a migration. A change the library handles
   itself, such as rebuilding a cache that is safe to discard, is not
   breaking, but its release says so;
-- dropping support for a Python version.
+- dropping support for a Python version, or raising the minimum Python
+  version, even within one, such as from 3.11.0 to 3.11.5.
 
 ### How releases are made
 
