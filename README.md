@@ -9,6 +9,36 @@ Examples include:
 - Music and the musicians, composers and producers who create it
 - Open source software projects and their contributors
 
+## Graph tools
+
+The `cinegraph` package works on any professional graph: a NetworkX graph whose
+nodes are `PersonNode`s and `WorkNode`s, with an edge between a person and each
+work they took part in. `grapher.add_arc` builds one.
+
+- **`fame`** ranks people by how many works they took part in
+  (`fame_by_number_of_works`) or by PageRank (`fame_by_pagerank`), and ranks
+  works by PageRank (`works_by_pagerank`). It also has helpers that weight
+  edges, for example by a person's position in a work's ordered credits.
+- **`random_path`** picks the start and end of a game: two people who are a
+  given number of works apart. `PathMaker` restricts the choice to a set of
+  candidates, such as the most famous people:
+
+```python
+import numpy as np
+
+from art_graph.cinegraph import fame, random_path
+
+ranked, _ = fame.fame_by_pagerank(g)
+candidates = [person for person, _ in ranked[:500]]
+start, end = random_path.PathMaker(g, candidates).make_game(
+    2, r=np.random.RandomState(0)
+)
+```
+
+`make_game(n)` returns two candidates whose shortest path passes through
+exactly `n` works, counting only the candidates and their works. It raises
+`GameNotFoundException` if 100 random starting points find no such pair.
+
 ## TMDb Integration
 
 The `cinema_data_providers` package provides an async client for the
