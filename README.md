@@ -95,13 +95,13 @@ repository, with Poetry:
 
 ```toml
 [tool.poetry.dependencies]
-art-graph = { git = "https://github.com/newexo/artist-graph.git", tag = "v0.4.0" }
+art-graph = { git = "https://github.com/newexo/artist-graph.git", tag = "v0.4.1" }
 ```
 
 Or with pip:
 
 ```bash
-pip install "art-graph @ git+https://github.com/newexo/artist-graph.git@v0.4.0"
+pip install "art-graph @ git+https://github.com/newexo/artist-graph.git@v0.4.1"
 ```
 
 Or from a clone of the source:
@@ -167,14 +167,15 @@ anything is new, and not how big the change is.
 
 ### How releases are made
 
-- **A release takes the highest level its contents need.** Several additions
-  that break nothing are one patch.
+- **A patch is released by the pull request that makes it.** The pull request
+  raises the patch version in `pyproject.toml`, and the merge commit is tagged
+  when it lands. The version lives only in `pyproject.toml`.
+- **A minor or major release has a release pull request of its own,** which
+  gathers the changes, sets the version and adds the release note.
 - **Breaking changes are batched** into one minor release rather than one
   each, so you are asked to adapt as rarely as possible.
 - **Deprecate before removing where possible.** A deprecation warning breaks
   nothing, so it ships in a patch; the removal comes in a later minor.
-- **The version is changed when a release is cut, not in each pull request.**
-  It lives only in `pyproject.toml`. Contributors should leave it alone.
 - **A minor release says what to change.** Its release note, in
   `docs/releases/vX.Y.0.md`, tells you what you must do differently, and the
   README and docs are updated in the same release. A patch has no release
