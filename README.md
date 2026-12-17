@@ -39,6 +39,42 @@ start, end = random_path.PathMaker(g, candidates).make_game(
 exactly `n` works, counting only the candidates and their works. It raises
 `GameNotFoundException` if 100 random starting points find no such pair.
 
+### Saving a graph
+
+**`graph_io`** writes a professional graph to a file and reads it back, so a
+graph built once from a large dataset can be reused:
+
+```python
+from art_graph.cinegraph import graph_io
+
+graph_io.save(g, "famous.jsonl")
+g = graph_io.load("famous.jsonl")
+```
+
+The file is [JSON Lines](https://jsonlines.org): a header naming the format
+and its version, then one line per node, then one line per edge.
+
+```
+{"format": "art-graph", "version": 1, "graph": {}}
+{"node": ["person", 1], "attributes": {"name": "Ada Lark"}}
+{"node": ["work", 101], "attributes": {}}
+{"edge": [["person", 1], ["work", 101]], "attributes": {"ordering": 1}}
+```
+
+- **Saving and loading go one line at a time,** so neither holds a second
+  copy of the graph. `save` writes to a temporary file and replaces the target
+  only once it is complete.
+- **Each node is written with its kind,** so a person and a work may share an
+  ID, and IDs keep their type, `int` or `str`.
+- **Attributes** may be `None`, booleans, numbers, strings, lists,
+  dictionaries with string keys, sets and nodes. Sets are sorted, so the same
+  graph always gives the same file. Anything else, NaN included, raises
+  instead of being lost.
+- **`load` refuses** another format, a version newer than it knows, and an
+  edge whose nodes were not listed before it.
+- `to_lines` and `from_lines` do the same for lines held in memory. The
+  module's docstring describes the format in full.
+
 ## TMDb Integration
 
 The `cinema_data_providers` package provides an async client for the
@@ -95,13 +131,13 @@ repository, with Poetry:
 
 ```toml
 [tool.poetry.dependencies]
-art-graph = { git = "https://github.com/newexo/artist-graph.git", tag = "v0.4.3" }
+art-graph = { git = "https://github.com/newexo/artist-graph.git", tag = "v0.5.0" }
 ```
 
 Or with pip:
 
 ```bash
-pip install "art-graph @ git+https://github.com/newexo/artist-graph.git@v0.4.3"
+pip install "art-graph @ git+https://github.com/newexo/artist-graph.git@v0.5.0"
 ```
 
 Or from a clone of the source:
@@ -135,8 +171,9 @@ make test
 
 Art Graph follows [semantic versioning](https://semver.org), with one reading
 made explicit: the **major** version changes only for something radical that
-amounts to a new product. A **minor** release signals a breaking change, before
-and after 1.0, and a **patch** covers everything else. Releases are git tags
+amounts to a new product. A **minor** release signals a breaking change or
+significant new functionality, before and after 1.0, and a **patch** covers
+everything else. Releases are git tags
 `vX.Y.Z`. Pin the tag you depend on.
 
 ### What counts as breaking
@@ -144,7 +181,7 @@ and after 1.0, and a **patch** covers everything else. Releases are git tags
 The test is whether something you were doing stops working. Not whether
 anything is new, and not how big the change is.
 
-**Not breaking** (a patch):
+**Not breaking** (a patch, unless it is significant new functionality):
 
 - a new module, function, class or constant;
 - a new method on an existing class;
@@ -165,13 +202,26 @@ anything is new, and not how big the change is.
 - dropping support for a Python version, or raising the minimum Python
   version, even within one, such as from 3.11.0 to 3.11.5.
 
+### Significant new functionality
+
+A minor release also marks a new capability that other projects will build
+on, or that commits the library to something lasting, such as a file format,
+even when nothing breaks. Smaller additions, such as a helper function, are
+patches. Version 0.5.0, which added `graph_io`, is the first.
+
 ### How releases are made
 
 - **A patch is released by the pull request that makes it.** The pull request
   raises the patch version in `pyproject.toml`, and the merge commit is tagged
   when it lands. The version lives only in `pyproject.toml`.
-- **A minor or major release has a release pull request of its own,** which
-  gathers the changes, sets the version and adds the release note.
+- **A minor or major release gathers its changes in a release branch,**
+  `release/X.Y.0`, made from main. Each change is its own pull request into
+  that branch, tested like one into main. A release pull request then merges
+  the branch into main, sets the version and adds the release note, and the
+  merge commit is tagged. A branch kept apart from main drifts from it, so
+  this is for changes that will land in quick succession.
+- **A minor release made of a single pull request needs no branch.** That
+  pull request sets the version and adds the release note itself.
 - **Breaking changes are batched** into one minor release rather than one
   each, so you are asked to adapt as rarely as possible.
 - **Deprecate before removing where possible.** A deprecation warning breaks
