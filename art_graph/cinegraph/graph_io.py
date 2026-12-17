@@ -25,7 +25,8 @@ lost.
 
 import json
 import os
-import tempfile
+import secrets
+import stat
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 
@@ -156,19 +157,39 @@ def from_lines(lines: Iterable[str]) -> nx.Graph:
     return g
 
 
+def _create_temporary(path: Path):
+    """Create an empty file beside ``path`` and return its descriptor and path.
+
+    It is created like an ordinary file, so the operating system applies the
+    usual umask, where ``tempfile.mkstemp`` would make it readable by its owner
+    alone.
+    """
+    while True:
+        tmp = path.with_name(f".{path.name}.{secrets.token_hex(6)}.tmp")
+        try:
+            return os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666), tmp
+        except FileExistsError:
+            continue
+
+
 def save(g: nx.Graph, path) -> None:
     """Write ``g`` to ``path`` as JSON Lines.
 
     The file is written to a temporary file beside ``path``, which replaces
     ``path`` only once complete: a graph that cannot be written leaves any
-    previous file as it was, and nothing else behind.
+    previous file as it was, and nothing else behind. A new file gets the
+    usual permissions, and a replaced file keeps its own.
     """
     path = Path(path)
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    fd, tmp = _create_temporary(path)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             for line in to_lines(g):
                 f.write(line + "\n")
+        try:
+            os.chmod(tmp, stat.S_IMODE(path.stat().st_mode))
+        except FileNotFoundError:
+            pass
         os.replace(tmp, path)
     except BaseException:
         Path(tmp).unlink(missing_ok=True)

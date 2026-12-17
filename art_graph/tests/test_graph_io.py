@@ -1,4 +1,6 @@
 import json
+import os
+import stat
 import math
 
 import networkx as nx
@@ -223,3 +225,31 @@ def test_a_failed_save_keeps_the_previous_file(tmp_path, small_graph):
         graph_io.save(g, path)
     assert path.read_bytes() == previous
     assert list(tmp_path.iterdir()) == [path]
+
+
+@pytest.fixture
+def umask():
+    """Set the process umask for a test, and restore it afterwards."""
+    previous = os.umask(0o022)
+    yield os.umask
+    os.umask(previous)
+
+
+@pytest.mark.parametrize("mask, mode", [(0o022, 0o644), (0o077, 0o600), (0o002, 0o664)])
+def test_a_new_file_gets_the_usual_permissions(
+    tmp_path, small_graph, umask, mask, mode
+):
+    umask(mask)
+    path = tmp_path / "graph.jsonl"
+    graph_io.save(small_graph, path)
+    assert stat.S_IMODE(path.stat().st_mode) == mode
+
+
+def test_replacing_a_file_keeps_its_permissions(tmp_path, small_graph, umask):
+    umask(0o022)
+    path = tmp_path / "graph.jsonl"
+    path.write_text("old")
+    path.chmod(0o640)
+    graph_io.save(small_graph, path)
+    assert stat.S_IMODE(path.stat().st_mode) == 0o640
+    assert_same_graph(small_graph, graph_io.load(path))
