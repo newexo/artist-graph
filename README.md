@@ -95,13 +95,13 @@ repository, with Poetry:
 
 ```toml
 [tool.poetry.dependencies]
-art-graph = { git = "https://github.com/newexo/artist-graph.git", tag = "v0.4.2" }
+art-graph = { git = "https://github.com/newexo/artist-graph.git", tag = "v0.4.3" }
 ```
 
 Or with pip:
 
 ```bash
-pip install "art-graph @ git+https://github.com/newexo/artist-graph.git@v0.4.2"
+pip install "art-graph @ git+https://github.com/newexo/artist-graph.git@v0.4.3"
 ```
 
 Or from a clone of the source:
