@@ -18,7 +18,14 @@ work they took part in. `grapher.add_arc` builds one.
 - **`fame`** ranks people by how many works they took part in
   (`fame_by_number_of_works`) or by PageRank (`fame_by_pagerank`), and ranks
   works by PageRank (`works_by_pagerank`). It also has helpers that weight
-  edges, for example by a person's position in a work's ordered credits.
+  edges. `weight_by_edge_order` weights each work's edges by its people's
+  order, such as billing, read from each edge by a function you give, so any
+  source can supply the order. The weights decay exponentially from the
+  first-billed person and sum to 1 for each work. The default rate,
+  `murdock_exponent` (−0.77), is the rate constant Murdock (1962) fitted to the
+  primacy effect in free recall: "The serial position effect of free recall",
+  _Journal of Experimental Psychology_, 64(5), 482–488,
+  https://doi.org/10.1037/h0045106.
 - **`random_path`** picks the start and end of a game: two people who are a
   given number of works apart. `PathMaker` restricts the choice to a set of
   candidates, such as the most famous people:
@@ -131,13 +138,13 @@ repository, with Poetry:
 
 ```toml
 [tool.poetry.dependencies]
-art-graph = { git = "https://github.com/newexo/artist-graph.git", tag = "v0.5.1" }
+art-graph = { git = "https://github.com/newexo/artist-graph.git", tag = "v0.5.2" }
 ```
 
 Or with pip:
 
 ```bash
-pip install "art-graph @ git+https://github.com/newexo/artist-graph.git@v0.5.1"
+pip install "art-graph @ git+https://github.com/newexo/artist-graph.git@v0.5.2"
 ```
 
 Or from a clone of the source:
