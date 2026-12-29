@@ -16,7 +16,7 @@ def test_get_people(small_graph):
 
 
 def test_get_works(small_graph):
-    assert set(fame.get_works(small_graph)) == {WorkNode(w) for w in (1, 2, 3, 4)}
+    assert set(fame.get_works(small_graph)) == {WorkNode(w) for w in "1234"}
 
 
 def test_fame_by_number_of_works(small_graph):
@@ -58,14 +58,14 @@ def test_fame_by_pagerank_uses_given_pagerank(small_graph):
 def test_works_by_pagerank(small_graph):
     works_rank, pagerank = fame.works_by_pagerank(small_graph)
     assert {w for w, _ in works_rank} == set(fame.get_works(small_graph))
-    assert works_rank[0][0] == WorkNode(1)
+    assert works_rank[0][0] == WorkNode("1")
     ranks = [r for _, r in works_rank]
     assert ranks == sorted(ranks, reverse=True)
 
 
 def test_neighbor_features(small_graph):
     features = {PersonNode("a"): 10, PersonNode("b"): None, PersonNode("c"): 30}
-    actual = fame.neighbor_features(small_graph, WorkNode(1), features.get)
+    actual = fame.neighbor_features(small_graph, WorkNode("1"), features.get)
     assert actual == {PersonNode("a"): 10, PersonNode("c"): 30}
 
 
@@ -78,9 +78,11 @@ def test_weight_by_order(small_graph):
     def sort_by_id(nodes):
         nodes.sort(key=lambda node: node.id)
 
-    fame.weight_by_order(small_graph, [WorkNode(1)], sort_by_id)
+    fame.weight_by_order(small_graph, [WorkNode("1")], sort_by_id)
     expected = fame.normalized_exponential_decay(3)
-    actual = [small_graph.edges[(WorkNode(1), PersonNode(p))]["weight"] for p in "abc"]
+    actual = [
+        small_graph.edges[(WorkNode("1"), PersonNode(p))]["weight"] for p in "abc"
+    ]
     assert np.allclose(expected, actual)
 
 
@@ -89,33 +91,35 @@ def test_weight_by_order_takes_an_exponent_and_a_weight_name(small_graph):
         nodes.sort(key=lambda node: node.id)
 
     fame.weight_by_order(
-        small_graph, [WorkNode(1)], sort_by_id, exponent=-1.0, weight="billing"
+        small_graph, [WorkNode("1")], sort_by_id, exponent=-1.0, weight="billing"
     )
     expected = fame.normalized_exponential_decay(3, exponent=-1.0)
-    edges = [small_graph.edges[(WorkNode(1), PersonNode(p))] for p in "abc"]
+    edges = [small_graph.edges[(WorkNode("1"), PersonNode(p))] for p in "abc"]
     assert np.allclose(expected, [e["billing"] for e in edges])
     assert all("weight" not in e for e in edges)
 
 
 def test_weight_by_feature_order(small_graph):
     rank = {PersonNode("a"): 1, PersonNode("b"): 3, PersonNode("c"): 2}
-    fame.weight_by_feature_order(small_graph, [WorkNode(1)], rank.get)
+    fame.weight_by_feature_order(small_graph, [WorkNode("1")], rank.get)
     expected = fame.normalized_exponential_decay(3)
-    actual = [small_graph.edges[(WorkNode(1), PersonNode(p))]["weight"] for p in "bca"]
+    actual = [
+        small_graph.edges[(WorkNode("1"), PersonNode(p))]["weight"] for p in "bca"
+    ]
     assert np.allclose(expected, actual)
 
 
 def test_person_work():
-    p, w = PersonNode("a"), WorkNode(1)
+    p, w = PersonNode("a"), WorkNode("1")
     assert fame.person_work((p, w)) == (p, w)
     assert fame.person_work((w, p)) == (p, w)
 
 
 def test_weight_by_function(small_graph):
-    fame.weight_by_function(small_graph, lambda p, w: w.id * 10 + ord(p.id))
+    fame.weight_by_function(small_graph, lambda p, w: int(w.id) * 10 + ord(p.id))
     for u, v, weight in small_graph.edges(data="weight"):
         p, w = fame.person_work((u, v))
-        assert weight == w.id * 10 + ord(p.id)
+        assert weight == int(w.id) * 10 + ord(p.id)
 
 
 def billed(g, work, order):
@@ -129,38 +133,40 @@ def by_order(edge):
 
 
 def test_weight_by_edge_order_follows_billing(small_graph):
-    billed(small_graph, 1, "bca")
-    fame.weight_by_edge_order(small_graph, by_order, nodes=[WorkNode(1)])
+    billed(small_graph, "1", "bca")
+    fame.weight_by_edge_order(small_graph, by_order, nodes=[WorkNode("1")])
     expected = fame.normalized_exponential_decay(3)
-    actual = [small_graph.edges[(WorkNode(1), PersonNode(p))]["weight"] for p in "bca"]
+    actual = [
+        small_graph.edges[(WorkNode("1"), PersonNode(p))]["weight"] for p in "bca"
+    ]
     assert np.allclose(expected, actual)
 
 
 def test_weight_by_edge_order_weights_every_work_by_default(small_graph):
-    for work, order in [(1, "abc"), (2, "ba"), (3, "da"), (4, "e")]:
+    for work, order in [("1", "abc"), ("2", "ba"), ("3", "da"), ("4", "e")]:
         billed(small_graph, work, order)
     fame.weight_by_edge_order(small_graph, by_order)
     for work in fame.get_works(small_graph):
         weights = [small_graph.edges[(work, p)]["weight"] for p in small_graph[work]]
         assert sum(weights) == pytest.approx(1.0)
     assert (
-        small_graph.edges[(WorkNode(2), PersonNode("b"))]["weight"]
-        > (small_graph.edges[(WorkNode(2), PersonNode("a"))]["weight"])
+        small_graph.edges[(WorkNode("2"), PersonNode("b"))]["weight"]
+        > (small_graph.edges[(WorkNode("2"), PersonNode("a"))]["weight"])
     )
 
 
 def test_weight_by_edge_order_takes_an_exponent_and_a_weight_name(small_graph):
-    billed(small_graph, 1, "abc")
+    billed(small_graph, "1", "abc")
     fame.weight_by_edge_order(
-        small_graph, by_order, nodes=[WorkNode(1)], exponent=-1.0, weight="billing"
+        small_graph, by_order, nodes=[WorkNode("1")], exponent=-1.0, weight="billing"
     )
     expected = fame.normalized_exponential_decay(3, exponent=-1.0)
-    edges = [small_graph.edges[(WorkNode(1), PersonNode(p))] for p in "abc"]
+    edges = [small_graph.edges[(WorkNode("1"), PersonNode(p))] for p in "abc"]
     assert np.allclose(expected, [e["billing"] for e in edges])
     assert all("weight" not in e for e in edges)
 
 
 def test_weight_by_edge_order_refuses_an_edge_without_an_order(small_graph):
-    billed(small_graph, 1, "ab")
+    billed(small_graph, "1", "ab")
     with pytest.raises(KeyError):
-        fame.weight_by_edge_order(small_graph, by_order, nodes=[WorkNode(1)])
+        fame.weight_by_edge_order(small_graph, by_order, nodes=[WorkNode("1")])

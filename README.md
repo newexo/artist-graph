@@ -13,8 +13,20 @@ Examples include:
 
 The `art_graph.graph` package works on any professional graph: a NetworkX graph
 whose nodes are `PersonNode`s and `WorkNode`s, with an edge between a person and
-each work they took part in. `grapher.add_arc` builds one.
+each work they took part in.
 
+- **`grapher`** builds one from records (`art_graph.records`).
+  `add_credit(g, credit)` adds a credit as the edge between its person and
+  work, with each record's fields as plain node attributes and the credit's
+  jobs as the edge's `jobs`. Adding a credit for a pair already in the graph
+  merges the jobs. `credit(g, person=..., work=...)` reads an edge back as a
+  `Credit`.
+- **`professional_path.scoped(g, kinds=..., jobs=...)`** keeps the credits for
+  the given jobs on works of the given kinds, such as films connected by their
+  actors.
+- **`graph_io`** saves a graph as JSON Lines and loads it back. Version 2 files
+  hold each edge's `jobs`; version 1 files, with a set of job names on each
+  edge, still load.
 - **`fame`** ranks people by how many works they took part in
   (`fame_by_number_of_works`) or by PageRank (`fame_by_pagerank`), and ranks
   works by PageRank (`works_by_pagerank`). It also has helpers that weight

@@ -30,10 +30,10 @@ def test_select_random_nodes_without_replacement():
 
 def test_make_people_subgraph(small_graph):
     sub = random_path.make_people_subgraph(small_graph, people("cd"))
-    assert set(sub.nodes) == {*people("cd"), WorkNode(1), WorkNode(3)}
+    assert set(sub.nodes) == {*people("cd"), WorkNode("1"), WorkNode("3")}
     assert set(map(frozenset, sub.edges)) == {
-        frozenset((PersonNode("c"), WorkNode(1))),
-        frozenset((PersonNode("d"), WorkNode(3))),
+        frozenset((PersonNode("c"), WorkNode("1"))),
+        frozenset((PersonNode("d"), WorkNode("3"))),
     }
 
 
