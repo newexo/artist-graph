@@ -34,7 +34,9 @@ each work they took part in.
   rule that scores each step on its own with `score(g, node, neighbour)`.
   `billing()` is a works' rule for actor graphs: it scores each person by their
   acting position with Murdock's exponential decay, and scores 0 for anyone
-  without an acting position.
+  without an acting position. `by_work(f)` is a persons' rule that scores
+  each of a person's works by `f` of the work's attributes, such as its rating
+  and votes; no formula is built in.
 - **`pagerank`** computes PageRank from a weight matrix with sparse matrices.
   Each row is normalized into probabilities; a node with no scores is
   dangling, and the surfer teleports from it. `pagerank(w)` iterates until the
