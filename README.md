@@ -91,10 +91,10 @@ The file is [JSON Lines](https://jsonlines.org): a header naming the format
 and its version, then one line per node, then one line per edge.
 
 ```
-{"format": "art-graph", "version": 1, "graph": {}}
-{"node": ["person", 1], "attributes": {"name": "Ada Lark"}}
-{"node": ["work", 101], "attributes": {}}
-{"edge": [["person", 1], ["work", 101]], "attributes": {"ordering": 1}}
+{"format": "art-graph", "version": 2, "graph": {}}
+{"node": ["person", "1"], "attributes": {"name": "Ada Lark", "image": null}}
+{"node": ["work", "101"], "attributes": {"title": "Night Train", "kind": "film", "year": 1951, "image": null, "rating": null, "votes": null}}
+{"edge": [["person", "1"], ["work", "101"]], "attributes": {"jobs": [{"name": "acting", "position": 1, "characters": ["Mrs. Hale"]}]}}
 ```
 
 - **Saving and loading go one line at a time,** so neither holds a second
@@ -167,13 +167,13 @@ repository, with Poetry:
 
 ```toml
 [tool.poetry.dependencies]
-art-graph = { git = "https://github.com/newexo/artist-graph.git", tag = "v0.5.2" }
+art-graph = { git = "https://github.com/newexo/artist-graph.git", tag = "v1.0.0" }
 ```
 
 Or with pip:
 
 ```bash
-pip install "art-graph @ git+https://github.com/newexo/artist-graph.git@v0.5.2"
+pip install "art-graph @ git+https://github.com/newexo/artist-graph.git@v1.0.0"
 ```
 
 Or from a clone of the source:
