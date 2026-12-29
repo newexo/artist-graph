@@ -111,55 +111,6 @@ and its version, then one line per node, then one line per edge.
 - `to_lines` and `from_lines` do the same for lines held in memory. The
   module's docstring describes the format in full.
 
-## TMDb Integration
-
-The `cinema_data_providers` package provides an async client for the
-[TMDb API](https://www.themoviedb.org/documentation/api):
-
-- **`TMDbClient`** -- async HTTP client for searching people, movies, credits
-- **`CachedTMDbClient`** -- wraps `TMDbClient` with SQLAlchemy-backed caching
-  (person, movie, and credit tables). The caller provides the database engine.
-- **`MovieFilter`** -- client-side filtering for movies by language, rating,
-  vote count, popularity, and genre
-
-See [docs/tmdb_fields.md](docs/tmdb_fields.md) for field descriptions and
-typical value ranges.
-
-### Cache behaviour
-
-Movie casts are essentially immutable once fetched. Actor filmographies grow
-over time. The cache records when each movie's cast and each person's
-filmography was last fetched in full, and both `get_movie_cast` and
-`get_person_movies` accept a `trust_cache` parameter:
-
-- `get_movie_cast(movie_id, trust_cache=True)` -- trusts cache by default
-- `get_person_movies(person_id, trust_cache=False)` -- hits API by default
-
-### Cache expiry
-
-Every cached row records when it was fetched. `CachedTMDbClient` requires a
-`max_age`, and treats anything older as absent, fetching it from TMDb again:
-
-```python
-from datetime import timedelta
-
-client = CachedTMDbClient(config, engine=engine, max_age=timedelta(days=90))
-```
-
-The client never deletes expired data. To delete it, call `purge_expired`
-when your service chooses, for example at startup or on a schedule:
-
-```python
-from art_graph.cinema_data_providers.cache.operations import purge_expired
-
-purge_expired(engine, max_age=timedelta(days=90))  # rows deleted, per table
-```
-
-It is safe to run while other processes are writing to the cache. The library
-sets no limit of its own: the right `max_age` depends on the data source's
-terms. TMDb's API terms, for example, forbid caching its data for longer than
-six months.
-
 ## Installation
 
 Art Graph is not published on PyPI. Install it from a git tag of this
@@ -167,13 +118,13 @@ repository, with Poetry:
 
 ```toml
 [tool.poetry.dependencies]
-art-graph = { git = "https://github.com/newexo/artist-graph.git", tag = "v1.0.0" }
+art-graph = { git = "https://github.com/newexo/artist-graph.git", tag = "v1.0.1" }
 ```
 
 Or with pip:
 
 ```bash
-pip install "art-graph @ git+https://github.com/newexo/artist-graph.git@v1.0.0"
+pip install "art-graph @ git+https://github.com/newexo/artist-graph.git@v1.0.1"
 ```
 
 Or from a clone of the source:
@@ -231,10 +182,6 @@ anything is new, and not how big the change is.
 - removing a function, or removing, renaming or reordering its parameters,
   and the same for what a call returns;
 - a change in what an existing field or value means;
-- a change to the cache tables that the caller must act on: calling something
-  new, holding a lock, or running a migration. A change the library handles
-  itself, such as rebuilding a cache that is safe to discard, is not
-  breaking, but its release says so;
 - dropping support for a Python version, or raising the minimum Python
   version, even within one, such as from 3.11.0 to 3.11.5.
 
@@ -274,6 +221,3 @@ patches. Version 0.5.0, which added `graph_io`, is the first.
 This project began with code originally part of the
 [Cinema Game](https://github.com/ChiPowers/cinema_game) project, developed by
 Chivon Powers and Reuben Brasher.
-
-Movie and actor data provided by [TMDb](https://www.themoviedb.org). This
-product uses the TMDb API but is not endorsed or certified by TMDb.
