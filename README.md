@@ -27,6 +27,10 @@ each work they took part in.
 - **`graph_io`** saves a graph as JSON Lines and loads it back. Version 2 files
   hold each edge's `jobs`; version 1 files, with a set of job names on each
   edge, still load.
+- **`weighting`** says where a bored surfer goes next. A rule scores a node's
+  neighbours; `weight_matrix(g, persons=rule, works=rule)` puts each node's
+  scores in its row of a sparse matrix, using one rule for persons and one for
+  works. `uniform` scores every neighbour the same.
 - **`fame`** ranks people by how many works they took part in
   (`fame_by_number_of_works`) or by PageRank (`fame_by_pagerank`), and ranks
   works by PageRank (`works_by_pagerank`). It also has helpers that weight
