@@ -1,4 +1,5 @@
 import math
+from collections.abc import Mapping
 
 import networkx as nx
 import pytest
@@ -156,3 +157,27 @@ def test_billing_reads_acting_among_other_jobs():
     )
     scores = weighting.billing()(g, WorkNode("f"))
     assert scores[PersonNode("auteur")] == pytest.approx(math.exp(2 * murdock_exponent))
+
+
+def test_by_work_scores_each_work_by_its_attributes():
+    g = nx.Graph()
+    for work, rating in [("w1", 8.0), ("w2", 5.5)]:
+        add_credit(
+            g,
+            Credit(
+                person=Person(id="p", name="P"),
+                work=Work(id=work, title=work, kind=FILM, rating=rating, votes=10),
+                jobs=(Job(name=ACTING, position=1),),
+            ),
+        )
+    seen = []
+
+    def by_rating(attributes: Mapping[str, object]) -> float:
+        seen.append(attributes)
+        return attributes["rating"] / 10
+
+    assert weighting.by_work(by_rating)(g, PersonNode("p")) == {
+        WorkNode("w1"): pytest.approx(0.8),
+        WorkNode("w2"): pytest.approx(0.55),
+    }
+    assert {a["title"] for a in seen} == {"w1", "w2"}

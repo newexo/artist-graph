@@ -11,6 +11,7 @@ into probabilities. A neighbour a rule leaves out scores 0.
 import math
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from typing import Any
 
 import networkx as nx
 import scipy.sparse as sp
@@ -104,5 +105,20 @@ def billing(*, exponent: float = murdock_exponent) -> Rule:
             if job["name"] == ACTING and job["position"] is not None:
                 return math.exp(exponent * (job["position"] - 1))
         return 0.0
+
+    return by_edge(score)
+
+
+def by_work(f: Callable[[Mapping[str, Any]], float]) -> Rule:
+    """A persons' rule: the surfer at a person prefers works by their attributes.
+
+    Each of the person's works scores ``f(attributes)``, where ``attributes``
+    are the work's node attributes, such as ``rating`` and ``votes``. No formula
+    is built in: ratings and vote counts mean different things in different
+    sources, and a study chooses its own.
+    """
+
+    def score(g: nx.Graph, person: ProfessionalNode, work: ProfessionalNode) -> float:
+        return f(g.nodes[work])
 
     return by_edge(score)
