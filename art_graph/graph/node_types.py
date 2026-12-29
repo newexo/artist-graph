@@ -43,7 +43,7 @@ class PersonNode(ProfessionalNode):
 
 
 class WorkNode(ProfessionalNode):
-    """A work, such as a movie, in a professional graph."""
+    """A work, such as a film, in a professional graph."""
 
     def __init__(self, id):
         ProfessionalNode.__init__(self, id, False)

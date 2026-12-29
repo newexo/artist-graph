@@ -3,7 +3,7 @@
 A file is UTF-8 text with one JSON object per line: a header, then every node,
 then every edge::
 
-    {"format": "art-graph", "version": 1, "graph": {...}}
+    {"format": "art-graph", "version": 2, "graph": {...}}
     {"node": ["person", 1], "attributes": {...}}
     {"node": ["work", 101], "attributes": {...}}
     {"edge": [["person", 1], ["work", 101]], "attributes": {...}}
@@ -21,6 +21,11 @@ a node as ``{"$node": [kind, id]}``. A dictionary key may therefore not start
 with ``$``. A tuple comes back as a list, and a NumPy scalar as a Python
 number. Anything else, NaN and infinity included, raises rather than being
 lost.
+
+Version 2 is the version that ``art_graph.graph.grapher.add_credit`` writes,
+where an edge's ``jobs`` is a list of jobs. A version 1 file still loads: an
+edge's ``job``, a set of job names, becomes ``jobs``, each job with no
+position and no characters. Any other attribute loads as it was written.
 """
 
 import json
@@ -36,7 +41,7 @@ import numpy as np
 from .node_types import PersonNode, ProfessionalNode, WorkNode
 
 FORMAT = "art-graph"
-FORMAT_VERSION = 1
+FORMAT_VERSION = 2
 
 _KINDS = {"person": PersonNode, "work": WorkNode}
 
@@ -58,6 +63,10 @@ def _node_from_key(key):
     return _KINDS[kind](node_id)
 
 
+def _set_order(value) -> str:
+    return json.dumps(value, sort_keys=True)
+
+
 def _encode(value):
     if value is None or isinstance(value, (bool, int, float, str)):
         return value
@@ -69,7 +78,7 @@ def _encode(value):
         return [_encode(v) for v in value]
     if isinstance(value, (set, frozenset)):
         items = [_encode(v) for v in value]
-        return {"$set": sorted(items, key=lambda v: json.dumps(v, sort_keys=True))}
+        return {"$set": sorted(items, key=_set_order)}
     if isinstance(value, dict):
         return _encode_dict(value)
     raise TypeError(f"cannot write a value of type {type(value).__name__}")
@@ -113,6 +122,18 @@ def to_lines(g: nx.Graph) -> Iterator[str]:
         )
 
 
+def _jobs_from_version_1(attributes: dict) -> dict:
+    if "job" not in attributes:
+        return attributes
+    attributes = dict(attributes)
+    names = attributes.pop("job")
+    attributes["jobs"] = [
+        {"name": name, "position": None, "characters": []}
+        for name in sorted(names, key=_set_order)
+    ]
+    return attributes
+
+
 def _check_header(record):
     if record.get("format") != FORMAT:
         raise ValueError(f"not an art-graph file: format is {record.get('format')!r}")
@@ -140,6 +161,7 @@ def from_lines(lines: Iterable[str]) -> nx.Graph:
         record = json.loads(line)
         if g is None:
             _check_header(record)
+            version = record["version"]
             g = nx.Graph(**_decode(record.get("graph", {})))
         elif "node" in record:
             g.add_node(_node_from_key(record["node"]), **_decode(record["attributes"]))
@@ -149,7 +171,10 @@ def from_lines(lines: Iterable[str]) -> nx.Graph:
                 raise ValueError(
                     f"line {number}: edge names a node not listed before it"
                 )
-            g.add_edge(u, v, **_decode(record["attributes"]))
+            attributes = _decode(record["attributes"])
+            if version == 1:
+                attributes = _jobs_from_version_1(attributes)
+            g.add_edge(u, v, **attributes)
         else:
             raise ValueError(f"line {number}: neither a node nor an edge")
     if g is None:

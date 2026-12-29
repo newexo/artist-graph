@@ -7,8 +7,8 @@ import networkx as nx
 import numpy as np
 import pytest
 
-from ..cinegraph import graph_io
-from ..cinegraph.node_types import PersonNode, WorkNode
+from ..graph import grapher, graph_io
+from ..graph.node_types import PersonNode, WorkNode
 
 
 def round_trip(g):
@@ -87,7 +87,7 @@ def test_layout_is_a_header_then_nodes_then_edges():
     g.add_edge(PersonNode(1), WorkNode(7), ordering=1)
     lines = [json.loads(line) for line in graph_io.to_lines(g)]
     assert lines == [
-        {"format": "art-graph", "version": 1, "graph": {"name": "tiny"}},
+        {"format": "art-graph", "version": 2, "graph": {"name": "tiny"}},
         {
             "node": ["person", 1],
             "attributes": {"professions": {"$set": ["actor", "director", "writer"]}},
@@ -95,7 +95,54 @@ def test_layout_is_a_header_then_nodes_then_edges():
         {"node": ["work", 7], "attributes": {}},
         {"edge": [["person", 1], ["work", 7]], "attributes": {"ordering": 1}},
     ]
-    assert graph_io.FORMAT_VERSION == 1
+    assert graph_io.FORMAT_VERSION == 2
+
+
+def version_1_edge(**attributes):
+    return [
+        header(version=1),
+        json.dumps({"node": ["person", "p1"], "attributes": {}}),
+        json.dumps({"node": ["work", "w1"], "attributes": {}}),
+        json.dumps(
+            {"edge": [["person", "p1"], ["work", "w1"]], "attributes": attributes}
+        ),
+    ]
+
+
+def test_version_1_job_sets_load_as_jobs_without_positions():
+    g = graph_io.from_lines(version_1_edge(job={"$set": ["actor", "director"]}))
+    assert g.edges[PersonNode("p1"), WorkNode("w1")] == {
+        "jobs": [
+            {"name": "actor", "position": None, "characters": []},
+            {"name": "director", "position": None, "characters": []},
+        ]
+    }
+
+
+def test_version_1_empty_job_sets_load_as_no_jobs():
+    g = graph_io.from_lines(version_1_edge(job={"$set": []}))
+    assert g.edges[PersonNode("p1"), WorkNode("w1")] == {"jobs": []}
+
+
+def test_version_1_edges_without_job_sets_load_as_written():
+    g = graph_io.from_lines(version_1_edge(ordering=1))
+    assert g.edges[PersonNode("p1"), WorkNode("w1")] == {"ordering": 1}
+
+
+def test_version_2_edges_load_as_written():
+    lines = version_1_edge(job=["kept", "as", "written"])
+    lines[0] = header(version=2)
+    g = graph_io.from_lines(lines)
+    assert g.edges[PersonNode("p1"), WorkNode("w1")] == {
+        "job": ["kept", "as", "written"]
+    }
+
+
+def test_credits_round_trip(small_graph):
+    g = round_trip(small_graph)
+    assert grapher.credit(g, person="a", work="1") == grapher.credit(
+        small_graph, person="a", work="1"
+    )
 
 
 def test_each_record_is_one_line(small_graph):

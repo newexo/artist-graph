@@ -11,40 +11,69 @@ Examples include:
 
 ## Graph tools
 
-The `cinegraph` package works on any professional graph: a NetworkX graph whose
-nodes are `PersonNode`s and `WorkNode`s, with an edge between a person and each
-work they took part in. `grapher.add_arc` builds one.
+The `art_graph.graph` package works on any professional graph: a NetworkX graph
+whose nodes are `PersonNode`s and `WorkNode`s, with an edge between a person and
+each work they took part in.
 
-- **`fame`** ranks people by how many works they took part in
-  (`fame_by_number_of_works`) or by PageRank (`fame_by_pagerank`), and ranks
-  works by PageRank (`works_by_pagerank`). It also has helpers that weight
-  edges. `weight_by_edge_order` weights each work's edges by its people's
-  order, such as billing, read from each edge by a function you give, so any
-  source can supply the order. The weights decay exponentially from the
-  first-billed person and sum to 1 for each work. The default rate,
-  `murdock_exponent` (−0.77), is the rate constant Murdock (1962) fitted to the
-  primacy effect in free recall: "The serial position effect of free recall",
-  _Journal of Experimental Psychology_, 64(5), 482–488,
-  https://doi.org/10.1037/h0045106.
-- **`random_path`** picks the start and end of a game: two people who are a
-  given number of works apart. `PathMaker` restricts the choice to a set of
-  candidates, such as the most famous people:
+- **`grapher`** builds one from records (`art_graph.records`).
+  `add_credit(g, credit)` adds a credit as the edge between its person and
+  work, with each record's fields as plain node attributes and the credit's
+  jobs as the edge's `jobs`. Adding a credit for a pair already in the graph
+  merges the jobs. `credit(g, person=..., work=...)` reads an edge back as a
+  `Credit`.
+- **`professional_path.scoped(g, kinds=..., jobs=...)`** keeps the credits for
+  the given jobs on works of the given kinds, such as films connected by their
+  actors.
+- **`graph_io`** saves a graph as JSON Lines and loads it back. Version 2 files
+  hold each edge's `jobs`; version 1 files, with a set of job names on each
+  edge, still load.
+- **`weighting`** says where a bored surfer goes next. A rule scores a node's
+  neighbours; `weight_matrix(g, persons=rule, works=rule)` puts each node's
+  scores in its row of a sparse matrix, using one rule for persons and one for
+  works. `uniform` scores every neighbour the same. `by_edge(score)` makes a
+  rule that scores each step on its own with `score(g, node, neighbour)`.
+  `billing()` is a works' rule for actor graphs: it scores each person by their
+  acting position with Murdock's exponential decay, and scores 0 for anyone
+  without an acting position. Its default rate, `murdock_exponent` (−0.77), is
+  the rate constant Murdock (1962) fitted to the primacy effect in free recall:
+  "The serial position effect of free recall", _Journal of Experimental
+  Psychology_, 64(5), 482–488, https://doi.org/10.1037/h0045106.
+  `normalized_exponential_decay(n)` gives the same decay over n positions,
+  summing to 1. `by_work(f)` is a persons' rule that scores
+  each of a person's works by `f` of the work's attributes, such as its rating
+  and votes; no formula is built in.
+- **`pagerank`** computes PageRank from a weight matrix with sparse matrices.
+  Each row is normalized into probabilities; a node with no scores is
+  dangling, and the surfer teleports from it. `pagerank(w)` iterates until the
+  L1 change is below `tolerance` (default 1e-12, not scaled by the number of
+  nodes) and reports the iterations taken and the last change, or raises
+  `NotConverged`.
+- **`random_path`** makes a random shortest path between two people who are a
+  given number of hops apart, such as the start, end and a solution of a game.
+  `PathMaker` restricts the choice to a set of candidates, such as the most
+  famous people:
 
 ```python
 import numpy as np
 
-from art_graph.cinegraph import fame, random_path
+from art_graph.graph import random_path
+from art_graph.graph.pagerank import pagerank
+from art_graph.graph.weighting import uniform, weight_matrix
 
-ranked, _ = fame.fame_by_pagerank(g)
-candidates = [person for person, _ in ranked[:500]]
-start, end = random_path.PathMaker(g, candidates).make_game(
-    2, r=np.random.RandomState(0)
+ranks = pagerank(weight_matrix(g, persons=uniform, works=uniform)).ranks
+people = [node for node in ranks if node.is_person]
+candidates = sorted(people, key=ranks.get, reverse=True)[:500]
+path = random_path.PathMaker(g, candidates).make_path(
+    2, rng=np.random.default_rng(0)
 )
+start, end = path[0], path[-1]
 ```
 
-`make_game(n)` returns two candidates whose shortest path passes through
-exactly `n` works, counting only the candidates and their works. It raises
-`GameNotFoundException` if 100 random starting points find no such pair.
+`make_path(n)` returns a shortest path, alternating persons and works,
+between two candidates whose shortest path passes through exactly `n` works,
+counting only the candidates and their works. The choice depends only on the
+generator and the graph. It raises `PathNotFoundException` if 100 random
+starting points find no such pair.
 
 ### Saving a graph
 
@@ -52,7 +81,7 @@ exactly `n` works, counting only the candidates and their works. It raises
 graph built once from a large dataset can be reused:
 
 ```python
-from art_graph.cinegraph import graph_io
+from art_graph.graph import graph_io
 
 graph_io.save(g, "famous.jsonl")
 g = graph_io.load("famous.jsonl")
@@ -62,10 +91,10 @@ The file is [JSON Lines](https://jsonlines.org): a header naming the format
 and its version, then one line per node, then one line per edge.
 
 ```
-{"format": "art-graph", "version": 1, "graph": {}}
-{"node": ["person", 1], "attributes": {"name": "Ada Lark"}}
-{"node": ["work", 101], "attributes": {}}
-{"edge": [["person", 1], ["work", 101]], "attributes": {"ordering": 1}}
+{"format": "art-graph", "version": 2, "graph": {}}
+{"node": ["person", "1"], "attributes": {"name": "Ada Lark", "image": null}}
+{"node": ["work", "101"], "attributes": {"title": "Night Train", "kind": "film", "year": 1951, "image": null, "rating": null, "votes": null}}
+{"edge": [["person", "1"], ["work", "101"]], "attributes": {"jobs": [{"name": "acting", "position": 1, "characters": ["Mrs. Hale"]}]}}
 ```
 
 - **Saving and loading go one line at a time,** so neither holds a second
@@ -138,13 +167,13 @@ repository, with Poetry:
 
 ```toml
 [tool.poetry.dependencies]
-art-graph = { git = "https://github.com/newexo/artist-graph.git", tag = "v0.5.2" }
+art-graph = { git = "https://github.com/newexo/artist-graph.git", tag = "v1.0.0" }
 ```
 
 Or with pip:
 
 ```bash
-pip install "art-graph @ git+https://github.com/newexo/artist-graph.git@v0.5.2"
+pip install "art-graph @ git+https://github.com/newexo/artist-graph.git@v1.0.0"
 ```
 
 Or from a clone of the source:
