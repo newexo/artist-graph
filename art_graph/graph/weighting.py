@@ -14,10 +14,10 @@ from dataclasses import dataclass
 from typing import Any
 
 import networkx as nx
+import numpy as np
 import scipy.sparse as sp
 
 from ..cinema import ACTING
-from .fame import murdock_exponent
 from .node_types import ProfessionalNode
 
 Rule = Callable[[nx.Graph, ProfessionalNode], Mapping[ProfessionalNode, float]]
@@ -87,6 +87,21 @@ def by_edge(score: EdgeScore) -> Rule:
         return {neighbor: score(g, node, neighbor) for neighbor in g[node]}
 
     return rule
+
+
+# The rate constant Murdock (1962) fitted to the primacy effect in free recall:
+# Murdock, B. B., Jr. (1962). The serial position effect of free recall.
+# Journal of Experimental Psychology, 64(5), 482-488.
+# https://doi.org/10.1037/h0045106
+murdock_exponent = -0.77
+
+
+def normalized_exponential_decay(
+    n: int, exponent: float = murdock_exponent
+) -> np.ndarray:
+    """Weights for n positions, decaying exponentially from the first and summing to 1."""
+    x = np.exp(exponent * np.array(range(n)))
+    return x / x.sum()
 
 
 def billing(*, exponent: float = murdock_exponent) -> Rule:

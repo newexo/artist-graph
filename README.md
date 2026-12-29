@@ -34,7 +34,12 @@ each work they took part in.
   rule that scores each step on its own with `score(g, node, neighbour)`.
   `billing()` is a works' rule for actor graphs: it scores each person by their
   acting position with Murdock's exponential decay, and scores 0 for anyone
-  without an acting position. `by_work(f)` is a persons' rule that scores
+  without an acting position. Its default rate, `murdock_exponent` (−0.77), is
+  the rate constant Murdock (1962) fitted to the primacy effect in free recall:
+  "The serial position effect of free recall", _Journal of Experimental
+  Psychology_, 64(5), 482–488, https://doi.org/10.1037/h0045106.
+  `normalized_exponential_decay(n)` gives the same decay over n positions,
+  summing to 1. `by_work(f)` is a persons' rule that scores
   each of a person's works by `f` of the work's attributes, such as its rating
   and votes; no formula is built in.
 - **`pagerank`** computes PageRank from a weight matrix with sparse matrices.
@@ -43,17 +48,9 @@ each work they took part in.
   L1 change is below `tolerance` (default 1e-12, not scaled by the number of
   nodes) and reports the iterations taken and the last change, or raises
   `NotConverged`.
-- **`fame`** ranks people by how many works they took part in
-  (`fame_by_number_of_works`) or by PageRank (`fame_by_pagerank`), and ranks
-  works by PageRank (`works_by_pagerank`). It also has helpers that weight
-  edges. `weight_by_edge_order` weights each work's edges by its people's
-  order, such as billing, read from each edge by a function you give, so any
-  source can supply the order. The weights decay exponentially from the
-  first-billed person and sum to 1 for each work. The default rate,
-  `murdock_exponent` (−0.77), is the rate constant Murdock (1962) fitted to the
-  primacy effect in free recall: "The serial position effect of free recall",
-  _Journal of Experimental Psychology_, 64(5), 482–488,
-  https://doi.org/10.1037/h0045106.
+- **`fame`** lists a graph's people (`get_people`) and works (`get_works`),
+  and sorts people by how many works they took part in
+  (`fame_by_number_of_works`).
 - **`random_path`** picks the start and end of a game: two people who are a
   given number of works apart. `PathMaker` restricts the choice to a set of
   candidates, such as the most famous people:
@@ -61,10 +58,13 @@ each work they took part in.
 ```python
 import numpy as np
 
-from art_graph.graph import fame, random_path
+from art_graph.graph import random_path
+from art_graph.graph.pagerank import pagerank
+from art_graph.graph.weighting import uniform, weight_matrix
 
-ranked, _ = fame.fame_by_pagerank(g)
-candidates = [person for person, _ in ranked[:500]]
+ranks = pagerank(weight_matrix(g, persons=uniform, works=uniform)).ranks
+people = [node for node in ranks if node.is_person]
+candidates = sorted(people, key=ranks.get, reverse=True)[:500]
 start, end = random_path.PathMaker(g, candidates).make_game(
     2, r=np.random.RandomState(0)
 )
