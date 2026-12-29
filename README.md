@@ -31,6 +31,12 @@ each work they took part in.
   neighbours; `weight_matrix(g, persons=rule, works=rule)` puts each node's
   scores in its row of a sparse matrix, using one rule for persons and one for
   works. `uniform` scores every neighbour the same.
+- **`pagerank`** computes PageRank from a weight matrix with sparse matrices.
+  Each row is normalized into probabilities; a node with no scores is
+  dangling, and the surfer teleports from it. `pagerank(w)` iterates until the
+  L1 change is below `tolerance` (default 1e-12, not scaled by the number of
+  nodes) and reports the iterations taken and the last change, or raises
+  `NotConverged`.
 - **`fame`** ranks people by how many works they took part in
   (`fame_by_number_of_works`) or by PageRank (`fame_by_pagerank`), and ranks
   works by PageRank (`works_by_pagerank`). It also has helpers that weight
