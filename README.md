@@ -48,9 +48,10 @@ each work they took part in.
   L1 change is below `tolerance` (default 1e-12, not scaled by the number of
   nodes) and reports the iterations taken and the last change, or raises
   `NotConverged`.
-- **`random_path`** picks the start and end of a game: two people who are a
-  given number of works apart. `PathMaker` restricts the choice to a set of
-  candidates, such as the most famous people:
+- **`random_path`** makes a random shortest path between two people who are a
+  given number of hops apart, such as the start, end and a solution of a game.
+  `PathMaker` restricts the choice to a set of candidates, such as the most
+  famous people:
 
 ```python
 import numpy as np
@@ -62,14 +63,17 @@ from art_graph.graph.weighting import uniform, weight_matrix
 ranks = pagerank(weight_matrix(g, persons=uniform, works=uniform)).ranks
 people = [node for node in ranks if node.is_person]
 candidates = sorted(people, key=ranks.get, reverse=True)[:500]
-start, end = random_path.PathMaker(g, candidates).make_game(
-    2, r=np.random.RandomState(0)
+path = random_path.PathMaker(g, candidates).make_path(
+    2, rng=np.random.default_rng(0)
 )
+start, end = path[0], path[-1]
 ```
 
-`make_game(n)` returns two candidates whose shortest path passes through
-exactly `n` works, counting only the candidates and their works. It raises
-`GameNotFoundException` if 100 random starting points find no such pair.
+`make_path(n)` returns a shortest path, alternating persons and works,
+between two candidates whose shortest path passes through exactly `n` works,
+counting only the candidates and their works. The choice depends only on the
+generator and the graph. It raises `PathNotFoundException` if 100 random
+starting points find no such pair.
 
 ### Saving a graph
 
