@@ -8,12 +8,15 @@ puts every node's scores in that node's row, and PageRank normalizes the rows
 into probabilities. A neighbour a rule leaves out scores 0.
 """
 
+import math
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 import networkx as nx
 import scipy.sparse as sp
 
+from ..cinema import ACTING
+from .fame import murdock_exponent
 from .node_types import ProfessionalNode
 
 Rule = Callable[[nx.Graph, ProfessionalNode], Mapping[ProfessionalNode, float]]
@@ -83,3 +86,23 @@ def by_edge(score: EdgeScore) -> Rule:
         return {neighbor: score(g, node, neighbor) for neighbor in g[node]}
 
     return rule
+
+
+def billing(*, exponent: float = murdock_exponent) -> Rule:
+    """A works' rule for an actor graph: the surfer prefers the top-billed.
+
+    Each person scores ``exp(exponent * (position - 1))`` by their position in
+    the work's acting credits, so that, normalized, positions 1 to n get
+    ``normalized_exponential_decay(n)``. The default is the rate Murdock (1962)
+    fitted to the primacy effect in free recall. A person with no acting job on
+    the work, or with no position in it, scores 0; a work none of whose persons
+    has a position is dangling.
+    """
+
+    def score(g: nx.Graph, work: ProfessionalNode, person: ProfessionalNode) -> float:
+        for job in g.edges[work, person]["jobs"]:
+            if job["name"] == ACTING and job["position"] is not None:
+                return math.exp(exponent * (job["position"] - 1))
+        return 0.0
+
+    return by_edge(score)
