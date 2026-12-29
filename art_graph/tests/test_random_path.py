@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 
-from ..cinegraph import random_path
-from ..cinegraph.node_types import PersonNode, WorkNode
+from ..graph import random_path
+from ..graph.node_types import PersonNode, WorkNode
 
 
 def people(ids):
