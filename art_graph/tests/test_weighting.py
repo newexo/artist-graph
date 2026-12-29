@@ -2,11 +2,11 @@ import math
 from collections.abc import Mapping
 
 import networkx as nx
+import numpy as np
 import pytest
 
 from ..cinema import ACTING, DIRECTING, FILM
 from ..graph import weighting
-from ..graph.fame import murdock_exponent, normalized_exponential_decay
 from ..graph.grapher import add_credit
 from ..graph.node_types import PersonNode, ProfessionalNode, WorkNode
 from ..records import Credit, Job, Person, Work
@@ -120,8 +120,12 @@ def test_billing_decays_by_acting_position():
     )
     scores = weighting.billing()(g, WorkNode("f"))
     assert scores[PersonNode("a")] == pytest.approx(1.0)
-    assert scores[PersonNode("b")] == pytest.approx(math.exp(murdock_exponent))
-    assert scores[PersonNode("c")] == pytest.approx(math.exp(3 * murdock_exponent))
+    assert scores[PersonNode("b")] == pytest.approx(
+        math.exp(weighting.murdock_exponent)
+    )
+    assert scores[PersonNode("c")] == pytest.approx(
+        math.exp(3 * weighting.murdock_exponent)
+    )
 
 
 def test_billing_normalized_is_the_murdock_decay():
@@ -131,7 +135,7 @@ def test_billing_normalized_is_the_murdock_decay():
     scores = weighting.billing()(g, WorkNode("f"))
     total = sum(scores.values())
     shares = [scores[PersonNode(p)] / total for p in "abcd"]
-    assert shares == pytest.approx(list(normalized_exponential_decay(4)))
+    assert shares == pytest.approx(list(weighting.normalized_exponential_decay(4)))
 
 
 def test_billing_takes_an_exponent():
@@ -156,7 +160,9 @@ def test_billing_reads_acting_among_other_jobs():
         ("auteur", (Job(name=DIRECTING, position=1), Job(name=ACTING, position=3))),
     )
     scores = weighting.billing()(g, WorkNode("f"))
-    assert scores[PersonNode("auteur")] == pytest.approx(math.exp(2 * murdock_exponent))
+    assert scores[PersonNode("auteur")] == pytest.approx(
+        math.exp(2 * weighting.murdock_exponent)
+    )
 
 
 def test_by_work_scores_each_work_by_its_attributes():
@@ -181,3 +187,15 @@ def test_by_work_scores_each_work_by_its_attributes():
         WorkNode("w2"): pytest.approx(0.55),
     }
     assert {a["title"] for a in seen} == {"w1", "w2"}
+
+
+def test_normalized_exponential_decay():
+    actual = weighting.normalized_exponential_decay(4)
+    expected = np.array([0.56285534, 0.26060938, 0.12066555, 0.05586973])
+    assert np.allclose(expected, actual)
+
+
+def test_normalized_exponential_decay_takes_an_exponent():
+    actual = weighting.normalized_exponential_decay(3, exponent=-1.0)
+    expected = np.exp([0.0, -1.0, -2.0])
+    assert np.allclose(expected / expected.sum(), actual)
