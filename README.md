@@ -11,9 +11,9 @@ Examples include:
 
 ## Graph tools
 
-The `cinegraph` package works on any professional graph: a NetworkX graph whose
-nodes are `PersonNode`s and `WorkNode`s, with an edge between a person and each
-work they took part in. `grapher.add_arc` builds one.
+The `art_graph.graph` package works on any professional graph: a NetworkX graph
+whose nodes are `PersonNode`s and `WorkNode`s, with an edge between a person and
+each work they took part in. `grapher.add_arc` builds one.
 
 - **`fame`** ranks people by how many works they took part in
   (`fame_by_number_of_works`) or by PageRank (`fame_by_pagerank`), and ranks
@@ -33,7 +33,7 @@ work they took part in. `grapher.add_arc` builds one.
 ```python
 import numpy as np
 
-from art_graph.cinegraph import fame, random_path
+from art_graph.graph import fame, random_path
 
 ranked, _ = fame.fame_by_pagerank(g)
 candidates = [person for person, _ in ranked[:500]]
@@ -52,7 +52,7 @@ exactly `n` works, counting only the candidates and their works. It raises
 graph built once from a large dataset can be reused:
 
 ```python
-from art_graph.cinegraph import graph_io
+from art_graph.graph import graph_io
 
 graph_io.save(g, "famous.jsonl")
 g = graph_io.load("famous.jsonl")

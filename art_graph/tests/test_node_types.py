@@ -1,6 +1,6 @@
 from unittest import TestCase
 
-from ..cinegraph.node_types import ProfessionalNode, PersonNode, WorkNode
+from ..graph.node_types import ProfessionalNode, PersonNode, WorkNode
 
 
 class TestNodeTypes(TestCase):

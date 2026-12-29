@@ -7,8 +7,8 @@ import networkx as nx
 import numpy as np
 import pytest
 
-from ..cinegraph import graph_io
-from ..cinegraph.node_types import PersonNode, WorkNode
+from ..graph import graph_io
+from ..graph.node_types import PersonNode, WorkNode
 
 
 def round_trip(g):

@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 
-from ..cinegraph import fame
-from ..cinegraph.node_types import PersonNode, WorkNode
+from ..graph import fame
+from ..graph.node_types import PersonNode, WorkNode
 
 
 def test_normalized_exponential_decay():

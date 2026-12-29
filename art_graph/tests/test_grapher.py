@@ -2,8 +2,8 @@ from unittest import TestCase
 
 import networkx as nx
 
-from ..cinegraph import grapher
-from ..cinegraph.node_types import ProfessionalNode, PersonNode, WorkNode
+from ..graph import grapher
+from ..graph.node_types import ProfessionalNode, PersonNode, WorkNode
 
 
 class TestGrapher(TestCase):

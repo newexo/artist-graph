@@ -1,7 +1,7 @@
 import networkx as nx
 import pytest
 
-from ..cinegraph.grapher import add_arc
+from ..graph.grapher import add_arc
 
 
 @pytest.fixture
