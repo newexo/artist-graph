@@ -70,3 +70,26 @@ def test_a_score_for_a_node_that_is_not_a_neighbor_is_refused(small_graph):
 
     with pytest.raises(ValueError, match="not a neighbor"):
         weighting.weight_matrix(small_graph, persons=constant(1.0), works=elsewhere)
+
+
+def test_by_edge_scores_each_neighbor_with_the_function(small_graph):
+    def score(g: nx.Graph, node: ProfessionalNode, neighbor: ProfessionalNode):
+        return float(len(g[neighbor]))
+
+    rule = weighting.by_edge(score)
+    assert rule(small_graph, PersonNode("a")) == {
+        WorkNode("1"): 3.0,
+        WorkNode("2"): 2.0,
+        WorkNode("3"): 2.0,
+    }
+
+
+def test_by_edge_tells_the_function_which_way_the_step_goes(small_graph):
+    steps = []
+
+    def score(g: nx.Graph, node: ProfessionalNode, neighbor: ProfessionalNode):
+        steps.append((node, neighbor))
+        return 1.0
+
+    weighting.by_edge(score)(small_graph, WorkNode("4"))
+    assert steps == [(WorkNode("4"), PersonNode("e"))]

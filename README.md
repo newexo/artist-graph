@@ -30,7 +30,8 @@ each work they took part in.
 - **`weighting`** says where a bored surfer goes next. A rule scores a node's
   neighbours; `weight_matrix(g, persons=rule, works=rule)` puts each node's
   scores in its row of a sparse matrix, using one rule for persons and one for
-  works. `uniform` scores every neighbour the same.
+  works. `uniform` scores every neighbour the same. `by_edge(score)` makes a
+  rule that scores each step on its own with `score(g, node, neighbour)`.
 - **`pagerank`** computes PageRank from a weight matrix with sparse matrices.
   Each row is normalized into probabilities; a node with no scores is
   dangling, and the surfer teleports from it. `pagerank(w)` iterates until the
