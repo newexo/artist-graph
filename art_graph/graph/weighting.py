@@ -66,3 +66,20 @@ def weight_matrix(g: nx.Graph, *, persons: Rule, works: Rule) -> WeightMatrix:
             scores.append(float(score))
     matrix = sp.csr_array((scores, (rows, cols)), shape=(len(nodes), len(nodes)))
     return WeightMatrix(nodes, matrix)
+
+
+EdgeScore = Callable[[nx.Graph, ProfessionalNode, ProfessionalNode], float]
+"""Scores one step: ``score(g, node, neighbour)``, from ``node`` to ``neighbour``."""
+
+
+def by_edge(score: EdgeScore) -> Rule:
+    """A rule that scores each neighbour on its own, with ``score``.
+
+    ``score`` sees the graph and both ends of the step, so it can read the
+    edge's jobs and either node's attributes, and knows which way the step goes.
+    """
+
+    def rule(g: nx.Graph, node: ProfessionalNode) -> dict[ProfessionalNode, float]:
+        return {neighbor: score(g, node, neighbor) for neighbor in g[node]}
+
+    return rule

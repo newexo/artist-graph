@@ -1,3 +1,5 @@
+import math
+
 import networkx as nx
 import pytest
 
@@ -95,3 +97,30 @@ def test_not_converging_raises(small_graph):
 
 def test_an_empty_graph_has_no_ranks():
     assert pagerank(uniform_matrix(nx.Graph())).ranks == {}
+
+
+def rating(g: nx.Graph, u: ProfessionalNode, v: ProfessionalNode) -> float:
+    """A weight that depends only on the work, like the 2021 rating weight."""
+    work = v if u.is_person else u
+    return g.nodes[work]["rating"] / 10.0
+
+
+def billing(g: nx.Graph, u: ProfessionalNode, v: ProfessionalNode) -> float:
+    """A weight that depends on the credit, like the 2021 credit order weight."""
+    position = g.edges[u, v]["jobs"][0]["position"]
+    return math.tanh((1 - position) / 3) + 1
+
+
+@pytest.mark.parametrize("weight", [rating, billing])
+def test_the_same_edge_score_from_both_sides_is_networkx_weighted_pagerank(
+    small_graph, weight
+):
+    for work, value in zip("1234", [8.1, 5.0, 6.6, 9.3]):
+        small_graph.nodes[WorkNode(work)]["rating"] = value
+    for u, v in small_graph.edges:
+        small_graph.edges[u, v]["w"] = weight(small_graph, u, v)
+    rule = weighting.by_edge(weight)
+    w = weighting.weight_matrix(small_graph, persons=rule, works=rule)
+    expected = networkx_pagerank(small_graph, weight="w")
+    assert_same_ranks(expected, pagerank(w).ranks)
+    assert expected != networkx_pagerank(small_graph)
