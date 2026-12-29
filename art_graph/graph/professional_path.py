@@ -1,24 +1,33 @@
 """Subgraphs and paths of a professional graph."""
 
+from collections.abc import Collection
+
 import networkx as nx
 
+from .node_types import ProfessionalNode
 
-def professional_subgraph(g: nx.Graph, jobs):
-    """Keep only the edges where a collaborator did one of the given jobs.
 
-    For example, in a graph of movies and their actors, directors and writers,
-    this gives the subgraph connected by actors.
+def scoped(g: nx.Graph, *, kinds: Collection[str], jobs: Collection[str]) -> nx.Graph:
+    """Keep the credits for one of the given jobs, on works of one of the given kinds.
 
-    Args:
-        g: A professional graph of works and people.
-        jobs: The jobs to keep.
+    A credit is kept if any of its jobs is in ``jobs``. For example, in a graph
+    of films and series with their actors, directors and writers, kinds
+    ``{FILM}`` and jobs ``{ACTING}`` give the films connected by their actors.
 
     Returns:
-        An edge subgraph of ``g``.
+        An edge subgraph of ``g``: a view that shares its nodes' attributes.
     """
-    jobs = set(jobs)
-    edges = [edge for edge in g.edges if not jobs.isdisjoint(g.edges[edge]["job"])]
-    return g.edge_subgraph(edges)
+    kinds, jobs = set(kinds), set(jobs)
+
+    def in_scope(u: ProfessionalNode, v: ProfessionalNode, attributes: dict) -> bool:
+        work = v if u.is_person else u
+        return g.nodes[work].get("kind") in kinds and any(
+            job["name"] in jobs for job in attributes["jobs"]
+        )
+
+    return g.edge_subgraph(
+        (u, v) for u, v, attributes in g.edges(data=True) if in_scope(u, v, attributes)
+    )
 
 
 def path_details(path, get_person, get_work):
