@@ -1,8 +1,14 @@
+import math
+
 import networkx as nx
 import pytest
 
+from ..cinema import ACTING, DIRECTING, FILM
 from ..graph import weighting
+from ..graph.fame import murdock_exponent, normalized_exponential_decay
+from ..graph.grapher import add_credit
 from ..graph.node_types import PersonNode, ProfessionalNode, WorkNode
+from ..records import Credit, Job, Person, Work
 
 
 def constant(value: float) -> weighting.Rule:
@@ -93,3 +99,60 @@ def test_by_edge_tells_the_function_which_way_the_step_goes(small_graph):
 
     weighting.by_edge(score)(small_graph, WorkNode("4"))
     assert steps == [(WorkNode("4"), PersonNode("e"))]
+
+
+def film_with(*jobs_by_person: tuple[str, tuple[Job, ...]]) -> nx.Graph:
+    g = nx.Graph()
+    film = Work(id="f", title="Film", kind=FILM)
+    for person, jobs in jobs_by_person:
+        add_credit(
+            g, Credit(person=Person(id=person, name=person), work=film, jobs=jobs)
+        )
+    return g
+
+
+def test_billing_decays_by_acting_position():
+    g = film_with(
+        ("a", (Job(name=ACTING, position=1),)),
+        ("b", (Job(name=ACTING, position=2),)),
+        ("c", (Job(name=ACTING, position=4),)),
+    )
+    scores = weighting.billing()(g, WorkNode("f"))
+    assert scores[PersonNode("a")] == pytest.approx(1.0)
+    assert scores[PersonNode("b")] == pytest.approx(math.exp(murdock_exponent))
+    assert scores[PersonNode("c")] == pytest.approx(math.exp(3 * murdock_exponent))
+
+
+def test_billing_normalized_is_the_murdock_decay():
+    g = film_with(
+        *((p, (Job(name=ACTING, position=i),)) for i, p in enumerate("abcd", 1))
+    )
+    scores = weighting.billing()(g, WorkNode("f"))
+    total = sum(scores.values())
+    shares = [scores[PersonNode(p)] / total for p in "abcd"]
+    assert shares == pytest.approx(list(normalized_exponential_decay(4)))
+
+
+def test_billing_takes_an_exponent():
+    g = film_with(("a", (Job(name=ACTING, position=2),)))
+    scores = weighting.billing(exponent=-1.0)(g, WorkNode("f"))
+    assert scores[PersonNode("a")] == pytest.approx(math.exp(-1.0))
+
+
+def test_billing_scores_0_without_an_acting_position():
+    g = film_with(
+        ("star", (Job(name=ACTING, position=1),)),
+        ("director", (Job(name=DIRECTING, position=1),)),
+        ("extra", (Job(name=ACTING),)),
+    )
+    scores = weighting.billing()(g, WorkNode("f"))
+    assert scores[PersonNode("director")] == 0.0
+    assert scores[PersonNode("extra")] == 0.0
+
+
+def test_billing_reads_acting_among_other_jobs():
+    g = film_with(
+        ("auteur", (Job(name=DIRECTING, position=1), Job(name=ACTING, position=3))),
+    )
+    scores = weighting.billing()(g, WorkNode("f"))
+    assert scores[PersonNode("auteur")] == pytest.approx(math.exp(2 * murdock_exponent))

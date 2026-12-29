@@ -32,6 +32,9 @@ each work they took part in.
   scores in its row of a sparse matrix, using one rule for persons and one for
   works. `uniform` scores every neighbour the same. `by_edge(score)` makes a
   rule that scores each step on its own with `score(g, node, neighbour)`.
+  `billing()` is a works' rule for actor graphs: it scores each person by their
+  acting position with Murdock's exponential decay, and scores 0 for anyone
+  without an acting position.
 - **`pagerank`** computes PageRank from a weight matrix with sparse matrices.
   Each row is normalized into probabilities; a node with no scores is
   dangling, and the surfer teleports from it. `pagerank(w)` iterates until the
