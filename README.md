@@ -48,9 +48,6 @@ each work they took part in.
   L1 change is below `tolerance` (default 1e-12, not scaled by the number of
   nodes) and reports the iterations taken and the last change, or raises
   `NotConverged`.
-- **`fame`** lists a graph's people (`get_people`) and works (`get_works`),
-  and sorts people by how many works they took part in
-  (`fame_by_number_of_works`).
 - **`random_path`** picks the start and end of a game: two people who are a
   given number of works apart. `PathMaker` restricts the choice to a set of
   candidates, such as the most famous people:
