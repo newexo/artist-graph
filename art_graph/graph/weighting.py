@@ -99,7 +99,7 @@ murdock_exponent = -0.77
 def normalized_exponential_decay(
     n: int, exponent: float = murdock_exponent
 ) -> np.ndarray:
-    """Weights for n positions, decaying exponentially from the first and summing to 1."""
+    """Weights for n positions that decay exponentially from the first and sum to 1."""
     x = np.exp(exponent * np.array(range(n)))
     return x / x.sum()
 

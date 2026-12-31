@@ -1,13 +1,13 @@
 import json
+import math
 import os
 import stat
-import math
 
 import networkx as nx
 import numpy as np
 import pytest
 
-from ..graph import grapher, graph_io
+from ..graph import graph_io, grapher
 from ..graph.node_types import PersonNode, WorkNode
 
 

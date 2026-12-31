@@ -1,6 +1,6 @@
 from unittest import TestCase
 
-from ..graph.node_types import ProfessionalNode, PersonNode, WorkNode
+from ..graph.node_types import PersonNode, ProfessionalNode, WorkNode
 
 
 class TestNodeTypes(TestCase):

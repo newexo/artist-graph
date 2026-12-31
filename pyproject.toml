@@ -1,10 +1,13 @@
 [project]
 name = "art_graph"
-version = "1.0.1"
+version = "1.0.2"
 description = "Tools for creating and analyzing art graphs"
 authors = [{ name = "Reuben Brasher", email = "rkbrasher@gmail.com" }]
 license = "MIT"
 readme = "README.md"
+# Upper bound is required: Poetry cannot resolve dependencies that cap
+# themselves at <4.0 against an unbounded range. The floor is 3.11.5, not 3.11:
+# soupsieve 3 and later (the versions without known vulnerabilities) require it.
 requires-python = ">=3.11.5,<4.0"
 dependencies = [
     "numpy>=1.26.4,<3.0.0",
@@ -14,20 +17,38 @@ dependencies = [
 ]
 
 [tool.poetry]
-packages = [{include = "art_graph"}]
-include = ["data/*", "README.md", "art_graph/tests/test_data/*"]
+packages = [{ include = "art_graph" }]
+# `include` adds files to the source distribution only, unless a format is given.
+# data/ is deliberately absent: it holds data that must never be distributed,
+# in a wheel or an sdist.
+include = ["README.md"]
 
 [tool.poetry.group.dev.dependencies]
-pytest = "^9.0.3"
-coverage = "^7.12.0"
-ruff = "^0.15.11"
+pytest = "^9.2.0"
+coverage = "^7.18.1"
+ruff = "^0.17.8"
+vulture = "^2.17"
+deptry = "^0.25.1"
 
 [tool.ruff]
 line-length = 88
 
+[tool.ruff.lint]
+# E/F: pycodestyle + pyflakes (includes E402 import placement, F401 unused
+# imports). I: import sorting. UP: pyupgrade. ERA001: commented-out code.
+# ARG is deliberately NOT enabled -- unused arguments are usually signature
+# contracts in interface implementations, not dead code.
+select = ["E", "F", "I", "UP", "ERA001"]
+
 [tool.ruff.lint.per-file-ignores]
 "__init__.py" = ["F401"]
 "_version.py" = ["F841"]
+# A vulture baseline is a list of bare names, so every line is an undefined
+# reference. See `make deadcode` for when this file exists.
+"deadcode-whitelist.py" = ["F821"]
+
+[tool.pytest.ini_options]
+testpaths = ["art_graph/tests"]
 
 [tool.coverage.run]
 omit = [
@@ -44,6 +65,11 @@ exclude_lines = [
     "if __name__ == .__main__.:",
 ]
 
+[tool.deptry]
+# The test suite imports pytest, which is correctly a dev dependency.
+[tool.deptry.per_rule_ignores]
+DEP004 = ["pytest"]
+
 [build-system]
-requires = ["poetry-core"]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
 build-backend = "poetry.core.masonry.api"

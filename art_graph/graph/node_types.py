@@ -26,10 +26,10 @@ class ProfessionalNode:
         return "person" if self.is_person else "work"
 
     def __str__(self):
-        return "<{} {}>".format(self.description_str, self.id)
+        return f"<{self.description_str} {self.id}>"
 
     def __repr__(self):
-        return "ProfessionalNode({}, {})".format(repr(self.id), bool(self.is_person))
+        return f"ProfessionalNode({repr(self.id)}, {bool(self.is_person)})"
 
 
 class PersonNode(ProfessionalNode):
@@ -39,7 +39,7 @@ class PersonNode(ProfessionalNode):
         ProfessionalNode.__init__(self, id, True)
 
     def __repr__(self):
-        return "PersonNode({})".format(repr(self.id))
+        return f"PersonNode({repr(self.id)})"
 
 
 class WorkNode(ProfessionalNode):
@@ -49,4 +49,4 @@ class WorkNode(ProfessionalNode):
         ProfessionalNode.__init__(self, id, False)
 
     def __repr__(self):
-        return "WorkNode({})".format(repr(self.id))
+        return f"WorkNode({repr(self.id)})"
