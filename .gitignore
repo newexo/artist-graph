@@ -138,3 +138,5 @@ dmypy.json
 secrets.py
 data/*.db
 data/*.tsv.gz
+.ruff_cache/
+.wheeltest/

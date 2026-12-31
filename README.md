@@ -63,9 +63,7 @@ from art_graph.graph.weighting import uniform, weight_matrix
 ranks = pagerank(weight_matrix(g, persons=uniform, works=uniform)).ranks
 people = [node for node in ranks if node.is_person]
 candidates = sorted(people, key=ranks.get, reverse=True)[:500]
-path = random_path.PathMaker(g, candidates).make_path(
-    2, rng=np.random.default_rng(0)
-)
+path = random_path.PathMaker(g, candidates).make_path(2, rng=np.random.default_rng(0))
 start, end = path[0], path[-1]
 ```
 
@@ -118,13 +116,13 @@ repository, with Poetry:
 
 ```toml
 [tool.poetry.dependencies]
-art-graph = { git = "https://github.com/newexo/artist-graph.git", tag = "v1.0.1" }
+art-graph = { git = "https://github.com/newexo/artist-graph.git", tag = "v1.0.2" }
 ```
 
 Or with pip:
 
 ```bash
-pip install "art-graph @ git+https://github.com/newexo/artist-graph.git@v1.0.1"
+pip install "art-graph @ git+https://github.com/newexo/artist-graph.git@v1.0.2"
 ```
 
 Or from a clone of the source:
@@ -136,23 +134,212 @@ poetry install
 ## Development
 
 ```bash
-poetry install --with dev
+poetry install
 ```
+
+The dev group (pytest, coverage, Ruff, Vulture, deptry) is installed by default.
 
 ### Make targets
 
-| Target | Description |
-|---|---|
-| `make test` | Run the test suite |
-| `make lint` | Lint with ruff |
-| `make format` | Format with ruff |
-| `make check` | Format + lint + test |
+| Command                  | Description                                                        |
+|--------------------------|--------------------------------------------------------------------|
+| `make test`              | Run the test suite.                                                |
+| `make format`            | Apply safe lint fixes, then format, with Ruff.                     |
+| `make format-check`      | Verify formatting without rewriting files. Used by CI.             |
+| `make lint`              | Run Ruff lint checks.                                              |
+| `make check`             | Formatting check, lint and tests. Does not modify files.           |
+| `make coverage`          | Run tests with coverage enforcement.                               |
+| `make coverage-html`     | Create an HTML coverage report.                                    |
+| `make import-boundaries` | Verify optional dependencies stay isolated behind one module.      |
+| `make deps-check`        | Verify imported packages are declared, and in the right group.     |
+| `make deadcode`          | Report unused code. Advisory, not a gate.                          |
+| `make deadcode-baseline` | Baseline existing dead code so only new dead code surfaces.        |
+| `make test-wheel`        | Build a wheel and run the shipped tests against the installed one. |
 
-### Running tests
+`make check` deliberately does not reformat. Run `make format` to fix what is
+fixable, then `make check` to verify.
+
+### Import conventions
+
+Imports belong at the top of the module. Two situations justify departing from
+that, and each has one correct form.
+
+#### Default
+
+All imports at module top, grouped standard library, third-party, first-party.
+Ruff enforces placement and ordering; `make format` sorts them.
+
+#### Optional dependencies
+
+A package declared in an optional dependency group may be absent at runtime.
+Import it at the top inside a guard and fail at the point of use, naming the
+group to install:
+
+```python
+try:
+    import yaml
+except ImportError:
+    yaml = None
+
+
+def load(path):
+    if yaml is None:
+        raise RuntimeError("pyyaml required: poetry install --with <group>")
+```
+
+This keeps every dependency visible in one place at the top of the file.
+
+#### Expensive imports
+
+Defer an import into the function that needs it only when the module is slow to
+import and is needed on some code paths but not others. Measure before deciding:
 
 ```bash
-make test
+python -X importtime -c "import mlflow" 2>&1 | tail -1
 ```
+
+Representative costs, for calibration:
+
+```
+pathlib, json        4-5 ms
+yaml, dotenv        15-17 ms
+bs4                    55 ms
+matplotlib            108 ms
+pdfplumber            158 ms
+seaborn               546 ms
+mlflow               1918 ms
+```
+
+Below 100 ms, import at the top regardless. At or above 100 ms, defer only if
+the code path is conditional, and give the reason inline:
+
+```python
+def log_run(metrics):
+    import mlflow  # deferred: ~1.9 s import, only used when tracking is on
+```
+
+#### Both optional and expensive
+
+Defer, and convert the `ImportError` into a message naming the group:
+
+```python
+def convert(path):
+    try:
+        from docling.document_converter import DocumentConverter
+    except ImportError as exc:
+        raise RuntimeError("docling required: poetry install --with docling") from exc
+```
+
+#### Not acceptable
+
+- Deferring an import to work around a circular import. Fix the cycle instead.
+- Deferring standard library or inexpensive imports.
+- Suppressing placement warnings rather than using one of the forms above.
+
+#### Isolate optional dependencies behind a boundary
+
+A conditional import is a cost, not a solution. Before writing one, ask whether
+the dependency belongs behind an interface.
+
+An optional dependency should be imported by exactly one library module. That
+module owns the dependency: it defines the interface the rest of the code
+depends on, implements that interface, and exposes a factory. Callers receive an
+implementation by injection and never import the dependency themselves.
+
+```python
+# providers.py -- the only module that imports any model SDK
+class LLMProvider(Protocol):
+    def generate(self, prompt: str) -> str: ...
+
+
+class AnthropicProvider(BaseLLMProvider):
+    def _client(self):
+        import anthropic  # optional dependency, owned here
+
+        return anthropic.Anthropic(...)
+
+
+def create_provider(config) -> LLMProvider: ...
+
+
+# every other module
+def summarise(text, provider: LLMProvider):
+    return provider.generate(text)
+```
+
+`make import-boundaries` enforces this. It checks packages declared optional —
+Poetry groups marked `optional = true`, and extras in either the
+`[project.optional-dependencies]` or `[tool.poetry.extras]` form. Core
+dependencies are deliberately out of scope, since spreading `pandas` across ten
+modules is normal while spreading an optional service client across ten modules
+is a missing boundary.
+
+A distribution declared in `[project.dependencies]` is excluded even when it
+also appears inside an extra. That happens with the forwarding idiom, where a
+core dependency is named in an extra only to select the vendor extras beneath
+it:
+
+```toml
+dependencies = ["reusable-llm-provider"]
+
+[project.optional-dependencies]
+anthropic = ["reusable-llm-provider[anthropic]"]
+```
+
+The carrier is genuinely core and will always be installed, so watching it could
+only ever produce a false leak. Entry points
+(`main.py`, `cli.py`, `__main__.py`, `app.py`, and the `scripts/`, `bin/` and
+`notebooks/` directories) are exempt, because wiring implementations together is
+what an entry point is for.
+
+When a boundary already exists and callers bypass it, route them through it
+rather than adding another guarded import.
+
+#### Declaration follows use
+
+If library source imports a package, it must be declared as a runtime dependency
+or in an optional group — never as a development dependency. `make deps-check`
+verifies this.
+
+### Testing the built package
+
+The wheel ships the test suite, so the installed package can be verified rather
+than only the source tree:
+
+```bash
+make test-wheel
+```
+
+This builds a wheel, installs it into a throwaway virtualenv, and runs
+`pytest --pyargs art_graph.tests` from outside the repository. Tests that
+assert on repository layout (`base()`, `data()`) detect that they are not running
+from a checkout and skip. Continuous integration runs this on every push, which
+catches packaging mistakes that a source-tree test run cannot see.
+
+### Dead code and dependency hygiene
+
+```bash
+make deadcode     # unused functions, classes, variables, unreachable code
+make deps-check   # imported but undeclared, or declared in the wrong group
+```
+
+`make deadcode` is advisory rather than a gate. A library's public API is
+uncalled by construction, so Vulture reports it as dead; read the output rather
+than trusting it.
+
+For a project that already carries dead code, baseline it once:
+
+```bash
+make deadcode-baseline
+```
+
+Commit the resulting `deadcode-whitelist.py`. `make deadcode` picks it up
+automatically once it exists, so existing dead code stops blocking work while
+newly dead code still surfaces.
+
+Use the target rather than running Vulture by hand: it tolerates Vulture's exit
+code 3, and it formats the output, which otherwise ends with a trailing blank
+line that `ruff format --check` rejects.
 
 ## Versioning
 

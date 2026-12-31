@@ -1,29 +1,28 @@
 """Paths to the package's directories.
 
 Each function returns a directory, or the path of ``filename`` inside it when
-one is given.
+one is given, as a ``pathlib.Path``.
 """
 
-import os
+from pathlib import Path
 
 
 def qualifyname(directoryname, filename=None):
     """Join ``filename`` to ``directoryname``, or return the directory if None."""
+    directory = Path(directoryname)
     if filename is None:
-        return directoryname
-    return os.path.join(directoryname, filename)
+        return directory
+    return directory / filename
 
 
 def code(filename=None):
     """The ``art_graph`` package directory, or a file in it."""
-    codepath = os.path.dirname(__file__)
-    return qualifyname(codepath, filename)
+    return qualifyname(Path(__file__).parent.resolve(), filename)
 
 
 def base(filename=None):
     """The repository root, or a file in it."""
-    basepath = os.path.abspath(code(".."))
-    return qualifyname(basepath, filename)
+    return qualifyname(code().parent, filename)
 
 
 def data(filename=None):
